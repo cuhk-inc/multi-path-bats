@@ -1,0 +1,134 @@
+---
+# Configure or clear 4x4 DSCP XY/YX multipath mesh on m3001-m3016.
+#
+# Usage (from ~/bats_lab/ansible on be0):
+#   Runtime apply (non-persistent):
+#     ansible-playbook playbooks/setup_mesh_dscp.yml
+#
+#   Apply AND persist across reboots (systemd + sysctl.d):
+#     ansible-playbook playbooks/setup_mesh_dscp.yml -e persist=true
+#
+#   Rollback / clear everything (runtime + persistent unit if present):
+#     ansible-playbook playbooks/setup_mesh_dscp.yml -e state=absent
+
+- name: Configure 4x4 DSCP multipath mesh
+  hosts: bats_vms
+  become: true
+  gather_facts: false
+  vars:
+    state: present
+    persist: false
+    mesh_node_id: "{{ ((grid_row | int) - 1) * 4 + (grid_col | int) }}"
+
+  tasks:
+    - name: Apply runtime-only DSCP mesh configuration
+      when: state == 'present' and not (persist | bool)
+      block:
+        - name: Render temporary apply script
+          ansible.builtin.template:
+            src: ../templates/mfrc-mesh-apply.sh.j2
+            dest: /tmp/mfrc-mesh-apply.sh
+            mode: "0755"
+
+        - name: Execute runtime apply script
+          ansible.builtin.command:
+            cmd: /tmp/mfrc-mesh-apply.sh
+          changed_when: true
+
+        - name: Remove temporary script
+          ansible.builtin.file:
+            path: /tmp/mfrc-mesh-apply.sh
+            state: absent
+
+    - name: Install and apply persistent DSCP mesh configuration
+      when: state == 'present' and (persist | bool)
+      block:
+        - name: Install persistent apply script
+          ansible.builtin.template:
+            src: ../templates/mfrc-mesh-apply.sh.j2
+            dest: /usr/local/sbin/mfrc-mesh-apply.sh
+            mode: "0755"
+
+        - name: Install persistent clear script
+          ansible.builtin.template:
+            src: ../templates/mfrc-mesh-clear.sh.j2
+            dest: /usr/local/sbin/mfrc-mesh-clear.sh
+            mode: "0755"
+
+        - name: Write persistent sysctl config
+          ansible.builtin.copy:
+            dest: /etc/sysctl.d/99-mfrc-mesh.conf
+            mode: "0644"
+            content: |
+              net.ipv4.ip_forward=1
+              net.ipv4.conf.all.rp_filter=2
+              net.ipv4.conf.default.rp_filter=2
+              net.ipv4.conf.enp6s19.rp_filter=2
+              net.ipv4.conf.enp6s20.rp_filter=2
+              net.ipv4.conf.enp6s21.rp_filter=2
+
+        - name: Write systemd oneshot service
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/mfrc-mesh.service
+            mode: "0644"
+            content: |
+              [Unit]
+              Description=MFRC 4x4 DSCP Multipath Mesh Config
+              After=network-online.target NetworkManager-wait-online.service ufw.service nftables.service
+              Wants=network-online.target
+
+              [Service]
+              Type=oneshot
+              RemainAfterExit=yes
+              ExecStart=/usr/local/sbin/mfrc-mesh-apply.sh
+              ExecStop=/usr/local/sbin/mfrc-mesh-clear.sh
+
+              [Install]
+              WantedBy=multi-user.target
+
+        - name: Enable and restart mfrc-mesh.service
+          ansible.builtin.systemd:
+            name: mfrc-mesh.service
+            daemon_reload: true
+            enabled: true
+            state: restarted
+
+    - name: Rollback DSCP mesh configuration
+      when: state == 'absent'
+      block:
+        - name: Stop and disable systemd service if present
+          ansible.builtin.systemd:
+            name: mfrc-mesh.service
+            enabled: false
+            state: stopped
+          failed_when: false
+
+        - name: Render temporary clear script
+          ansible.builtin.template:
+            src: ../templates/mfrc-mesh-clear.sh.j2
+            dest: /tmp/mfrc-mesh-clear.sh
+            mode: "0755"
+
+        - name: Execute clear script
+          ansible.builtin.command:
+            cmd: /tmp/mfrc-mesh-clear.sh
+          changed_when: true
+
+        - name: Remove temporary clear script
+          ansible.builtin.file:
+            path: /tmp/mfrc-mesh-clear.sh
+            state: absent
+
+        - name: Remove persistent files if present
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - /etc/systemd/system/mfrc-mesh.service
+            - /etc/sysctl.d/99-mfrc-mesh.conf
+            - /usr/local/sbin/mfrc-mesh-apply.sh
+            - /usr/local/sbin/mfrc-mesh-clear.sh
+
+        - name: Reload systemd daemon
+          ansible.builtin.systemd:
+            daemon_reload: true

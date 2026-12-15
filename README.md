@@ -46,8 +46,17 @@ multi-path-bats/
 │   ├── run_cbr_video_demo.py        # 100 Mbps CBR video transport benchmark
 │   ├── run_live_video_loss_trend.py # 0%–5% real H.264 video loss-trend benchmark
 │   └── plot_*.py                    # SVG chart & HTML/Markdown report generators
+├── infra/                           # 16-VM mesh networking, Ansible & Zabbix/Grafana setup
+│   ├── README.md                    # Step-by-step mesh IP, DSCP routing & monitoring guide
+│   ├── ansible/                     # 4x4 DSCP XY/YX policy routing & zabbix-agent2 playbooks
+│   ├── scripts/                     # Zabbix+Grafana provisioner & DSCP/iperf verifiers
+│   └── monitoring-stack/            # Docker Compose stack (PostgreSQL + Zabbix 7.0 + Grafana 11)
 └── results/                         # Curated reports, CSV summaries & SVG charts
 ```
+
+## Infrastructure Setup (4×4 Mesh Routing, Ansible & Zabbix/Grafana)
+
+All 16-VM network/routing automation (loopback IPs, XY/YX DSCP policy routing tables `101`/`102`, `nftables` symmetric return paths, `systemd` persistence) and Zabbix 7.0 + Grafana 11 monitoring provisioning live under [`infra/`](infra/README.md). See **[`infra/README.md`](infra/README.md)** for the full topology, IP plan, and one-click deployment commands.
 
 ## Build
 

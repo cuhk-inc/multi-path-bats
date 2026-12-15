@@ -7,6 +7,10 @@ build/
 *.swp
 *~
 
+# Secrets & runtime volumes
+.env
+infra/monitoring-stack/data/
+
 # Python
 __pycache__/
 *.pyc

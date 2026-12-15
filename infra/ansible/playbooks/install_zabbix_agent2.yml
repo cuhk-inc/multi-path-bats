@@ -1,0 +1,79 @@
+---
+- name: Install and configure Zabbix Agent 2 (7.0) on BATS Mesh VMs
+  hosts: bats_vms
+  become: true
+  gather_facts: false
+  vars:
+    zabbix_server_ip: "10.10.10.101"
+    zabbix_server_active: "10.10.10.101:10051"
+    zabbix_deb_local: "/tmp/zabbix-agent2.deb"
+  tasks:
+    - name: Check if zabbix-agent2 is already installed
+      command: dpkg-query -W -f='${Status}' zabbix-agent2
+      register: zagent_pkg
+      failed_when: false
+      changed_when: false
+
+    - name: Download latest Zabbix 7.0 Agent 2 deb once on be0 (only if any VM needs install)
+      delegate_to: localhost
+      become: false
+      run_once: true
+      when: hostvars.values() | selectattr('zagent_pkg', 'defined') | selectattr('zagent_pkg.rc', 'ne', 0) | list | length > 0
+      shell: |
+        set -e
+        URL_BASE="https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix/"
+        DEB=$(curl -fsSL "$URL_BASE" | grep -oE 'zabbix-agent2_7\.0\.[0-9]+-[0-9]+\+ubuntu24\.04_amd64\.deb' | sort -V | tail -n 1)
+        if [ -z "$DEB" ]; then exit 1; fi
+        curl -fsSL -o "{{ zabbix_deb_local }}" "${URL_BASE}${DEB}"
+        echo "$DEB"
+      args:
+        executable: /bin/bash
+
+    - name: Copy Zabbix Agent 2 deb to VM
+      when: zagent_pkg.rc != 0
+      copy:
+        src: "{{ zabbix_deb_local }}"
+        dest: /tmp/zabbix-agent2.deb
+        mode: "0644"
+
+    - name: Install Zabbix Agent 2 package
+      when: zagent_pkg.rc != 0
+      apt:
+        deb: /tmp/zabbix-agent2.deb
+        state: present
+
+    - name: Comment out default Server/ServerActive/Hostname in main config
+      replace:
+        path: /etc/zabbix/zabbix_agent2.conf
+        regexp: '^(Server|ServerActive|Hostname)='
+        replace: '#\1='
+      notify: Restart zabbix-agent2
+
+    - name: Write BATS Mesh drop-in agent config
+      copy:
+        dest: /etc/zabbix/zabbix_agent2.d/99-bats-mesh.conf
+        mode: "0644"
+        content: |
+          # Managed by ~/bats_lab/ansible/playbooks/install_zabbix_agent2.yml
+          Server={{ zabbix_server_ip }},172.18.0.0/16
+          ServerActive={{ zabbix_server_active }}
+          Hostname={{ inventory_hostname }}
+          RefreshActiveChecks=60
+      notify: Restart zabbix-agent2
+
+    - name: Ensure zabbix-agent2 is enabled and running
+      systemd:
+        name: zabbix-agent2
+        enabled: true
+        state: started
+
+    - name: Clean up temporary deb on VM
+      file:
+        path: /tmp/zabbix-agent2.deb
+        state: absent
+
+  handlers:
+    - name: Restart zabbix-agent2
+      systemd:
+        name: zabbix-agent2
+        state: restarted

@@ -1,0 +1,25 @@
+---
+# One-click idempotent deployment of full BATS-Mesh monitoring:
+#   1. Install/configure/start zabbix-agent2 (7.0) on m3001-m3016
+#   2. Ensure isolated Zabbix host group, 5s NIC/CPU/Drops template, and 16 hosts
+#   3. Ensure isolated Grafana folder and 16-VM dashboard
+#
+# Usage (from infra/ansible on be0):
+#   ZABBIX_PASS='<pwd>' GRAFANA_PASS='<pwd>' ansible-playbook playbooks/setup_monitoring.yml
+
+- name: Phase 1 - Deploy Zabbix Agent 2 to 16 BATS-Mesh VMs
+  import_playbook: install_zabbix_agent2.yml
+
+- name: Phase 2 - Provision isolated Zabbix hosts/5s template and Grafana dashboard
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Run idempotent Zabbix + Grafana provisioner
+      command: python3 "{{ playbook_dir }}/../../scripts/provision_zabbix_grafana.py"
+      register: prov_out
+      changed_when: "'created=0, items_updated=0, hosts_created=0, hosts_updated=0' not in prov_out.stdout"
+
+    - name: Print provisioning result
+      debug:
+        var: prov_out.stdout_lines

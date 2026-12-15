@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Managed by Ansible (setup_mesh_dscp.yml)
+# Node: {{ inventory_hostname }} (row={{ grid_row }}, col={{ grid_col }}, id={{ mesh_node_id }})
+set -euo pipefail
+
+{% set r = grid_row | int %}
+{% set c = grid_col | int %}
+{% set uid = (r - 1) * 4 + c %}
+{% set src_ip = '10.255.0.' ~ uid %}
+
+# 0. Wait up to 30s for data NICs to get their netplan/NM IPv4 addresses on boot
+wait_nic_ip() {
+  local ifc=$1 prefix=$2
+  for _ in $(seq 1 60); do
+    if ip -4 -o addr show dev "$ifc" 2>/dev/null | grep -Fq " ${prefix}"; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "error: timed out waiting for ${ifc} (${prefix})" >&2
+  return 1
+}
+{% if not (r == 4 and c == 4) %}
+wait_nic_ip enp6s19 "10.{{ r }}.{{ c }}.1/"
+{% endif %}
+{% if r > 1 %}
+wait_nic_ip enp6s20 "10.{{ r - 1 }}.{{ c }}.2/"
+{% endif %}
+{% if c > 1 %}
+wait_nic_ip enp6s21 "10.{{ r }}.{{ c - 1 }}.3/"
+{% endif %}
+
+# 1. Node loopback IP
+ip addr replace {{ src_ip }}/32 dev lo
+
+# 2. Sysctl: forwarding + loose rp_filter on data NICs
+sysctl -q -w net.ipv4.ip_forward=1
+sysctl -q -w net.ipv4.conf.all.rp_filter=2
+sysctl -q -w net.ipv4.conf.default.rp_filter=2
+for ifc in enp6s19 enp6s20 enp6s21; do
+  if [ -d "/proc/sys/net/ipv4/conf/${ifc}" ]; then
+    sysctl -q -w "net.ipv4.conf.${ifc}.rp_filter=2"
+  fi
+done
+
+# 3. Policy routing rules (idempotent)
+while ip rule del priority 101 2>/dev/null; do :; done
+while ip rule del priority 102 2>/dev/null; do :; done
+ip rule add fwmark 101 lookup 101 priority 101
+ip rule add fwmark 102 lookup 102 priority 102
+
+# 4. Populate routing tables:
+#    table 101 = XY (DSCP 10 / TOS 0x28)
+#    table 102 = YX (DSCP 12 / TOS 0x30)
+#    main      = default XY for DSCP 0 / ICMP traceroute replies
+ip route flush table 101 2>/dev/null || true
+ip route flush table 102 2>/dev/null || true
+
+{% for tr in range(1, 5) %}
+{% for tc in range(1, 5) %}
+{% set tid = (tr - 1) * 4 + tc %}
+{% if tid != uid %}
+{% set dst = '10.255.0.' ~ tid ~ '/32' %}
+{% if tc > c %}
+{% set xy_via = '10.' ~ r ~ '.' ~ c ~ '.3' %}
+{% set xy_dev = 'enp6s19' %}
+{% elif tc < c %}
+{% set xy_via = '10.' ~ r ~ '.' ~ (c - 1) ~ '.1' %}
+{% set xy_dev = 'enp6s21' %}
+{% elif tr > r %}
+{% set xy_via = '10.' ~ r ~ '.' ~ c ~ '.2' %}
+{% set xy_dev = 'enp6s19' %}
+{% else %}
+{% set xy_via = '10.' ~ (r - 1) ~ '.' ~ c ~ '.1' %}
+{% set xy_dev = 'enp6s20' %}
+{% endif %}
+{% if tr > r %}
+{% set yx_via = '10.' ~ r ~ '.' ~ c ~ '.2' %}
+{% set yx_dev = 'enp6s19' %}
+{% elif tr < r %}
+{% set yx_via = '10.' ~ (r - 1) ~ '.' ~ c ~ '.1' %}
+{% set yx_dev = 'enp6s20' %}
+{% elif tc > c %}
+{% set yx_via = '10.' ~ r ~ '.' ~ c ~ '.3' %}
+{% set yx_dev = 'enp6s19' %}
+{% else %}
+{% set yx_via = '10.' ~ r ~ '.' ~ (c - 1) ~ '.1' %}
+{% set yx_dev = 'enp6s21' %}
+{% endif %}
+ip route replace {{ dst }} via {{ xy_via }} dev {{ xy_dev }} src {{ src_ip }} table 101
+ip route replace {{ dst }} via {{ yx_via }} dev {{ yx_dev }} src {{ src_ip }} table 102
+ip route replace {{ dst }} via {{ xy_via }} dev {{ xy_dev }} src {{ src_ip }} table main
+{% endif %}
+{% endfor %}
+{% endfor %}
+
+# 5. Isolated nftables table for DSCP -> fwmark and symmetric return path
+nft delete table ip mfrc_mesh 2>/dev/null || true
+nft -f - <<'EOF'
+table ip mfrc_mesh {
+    chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+        ip dscp 10 meta mark set 101
+        ip dscp 12 meta mark set 102
+    }
+
+    chain input {
+        type filter hook input priority mangle; policy accept;
+        ct direction original ip dscp 10 ct mark set 102
+        ct direction original ip dscp 12 ct mark set 101
+    }
+
+    chain output {
+        type route hook output priority mangle; policy accept;
+        ct direction original ip dscp 10 meta mark set 101
+        ct direction original ip dscp 12 meta mark set 102
+        ct direction reply ct mark 101 ip dscp set 10 meta mark set 101
+        ct direction reply ct mark 102 ip dscp set 12 meta mark set 102
+    }
+}
+EOF

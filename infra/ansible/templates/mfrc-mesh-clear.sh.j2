@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Managed by Ansible (setup_mesh_dscp.yml) - rollback script
+# Node: {{ inventory_hostname }} (id={{ mesh_node_id }})
+set -euo pipefail
+
+{% set r = grid_row | int %}
+{% set c = grid_col | int %}
+{% set uid = (r - 1) * 4 + c %}
+
+nft delete table ip mfrc_mesh 2>/dev/null || true
+
+while ip rule del priority 101 2>/dev/null; do :; done
+while ip rule del priority 102 2>/dev/null; do :; done
+
+ip route flush table 101 2>/dev/null || true
+ip route flush table 102 2>/dev/null || true
+
+for k in $(seq 1 16); do
+  ip route del "10.255.0.${k}/32" table main 2>/dev/null || true
+done
+
+ip addr del "10.255.0.{{ uid }}/32" dev lo 2>/dev/null || true
+sysctl -q -w net.ipv4.ip_forward=0
