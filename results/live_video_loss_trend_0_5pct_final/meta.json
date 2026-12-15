@@ -1,0 +1,23 @@
+{
+  "tag": "live_video_loss_trend_0_5pct_final",
+  "channel_cap_mbps": 300,
+  "video_rate_kbps": 2577,
+  "duration_sec_per_run": 18,
+  "bats_k": 256,
+  "bats_t": 564,
+  "bats_n": 36,
+  "redundancy_pct": 12.5,
+  "delay_ms": 450,
+  "flush_ms": 4,
+  "loss_steps": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+  ],
+  "exp_start_ms": 1797222447971,
+  "exp_end_ms": 1797222953046,
+  "grafana_url": "http://10.173.248.48:3000/d/bats-mesh-16vm/bats-mesh-16-vm-monitor-m3001-m3016?orgId=1&from=1797222447971&to=1797222953046"
+}

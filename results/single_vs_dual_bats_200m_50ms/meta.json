@@ -1,0 +1,19 @@
+{
+  "tag": "single_vs_dual_bats_200m_50ms",
+  "file_bytes": 209715200,
+  "file_mib": 200.0,
+  "cap_rate_mbps": 300,
+  "telemetry_ms": 50,
+  "telemetry_hz": 20.0,
+  "bats_k": 1024,
+  "bats_t": 1370,
+  "loss_list": [
+    0.0,
+    1.0,
+    2.0,
+    5.0
+  ],
+  "exp_start_ms": 1796872769315,
+  "exp_end_ms": 1796873261166,
+  "grafana_url": "http://10.173.248.48:3000/d/bats-mesh-16vm/bats-mesh-16-vm-monitor-m3001-m3016?orgId=1&from=1796872769315&to=1796873261166"
+}

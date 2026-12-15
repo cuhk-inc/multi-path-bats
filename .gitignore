@@ -1,0 +1,13 @@
+# Build artifacts & raw experiment runs
+build/
+
+# Media / logs / temporary outputs
+*.ts
+*.log
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc
+.Python

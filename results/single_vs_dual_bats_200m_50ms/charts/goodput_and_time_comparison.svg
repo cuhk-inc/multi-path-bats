@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1128 618" width="1128" height="618" style="font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#0f1419;border-radius:10px;">
+<rect width="1128" height="618" rx="10" fill="#0f1419"/>
+<text x="24" y="30" fill="#e6edf3" font-size="18" font-weight="700">Single-Path vs Dual-Path BATS: Goodput (Mbps) &amp; Completion Time (200.0 MiB, K=1024)</text>
+<text x="24" y="49" fill="#90a0b7" font-size="12">Matched 6-hop fitted Psi per loss tier (0% y=1.56%, 1% y=7.81%, 2% y=11.72%, 5% y=21.09%) | 100% SHA-256 verified</text>
+<rect x="24" y="56" width="12" height="10" rx="2" fill="#f59e0b"/><text x="41" y="65" fill="#e6edf3" font-size="11">Single-Path BATS (Path A, 6 hops)</text><rect x="264" y="56" width="12" height="10" rx="2" fill="#22c55e"/><text x="281" y="65" fill="#e6edf3" font-size="11">Dual-Path BATS (Path A + Path B, batch-split)</text>
+<rect x="24" y="72" width="528" height="250" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="38" y="94" fill="#e6edf3" font-size="13" font-weight="700">Unthrottled Links (Full VM Speed) — Effective Goodput (Mbps)</text>
+<line x1="76" y1="286.0" x2="534" y2="286.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="289.0" fill="#90a0b7" font-size="9" text-anchor="end">0</text>
+<line x1="76" y1="242.0" x2="534" y2="242.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="245.0" fill="#90a0b7" font-size="9" text-anchor="end">300</text>
+<line x1="76" y1="198.0" x2="534" y2="198.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="201.0" fill="#90a0b7" font-size="9" text-anchor="end">600</text>
+<line x1="76" y1="154.0" x2="534" y2="154.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="157.0" fill="#90a0b7" font-size="9" text-anchor="end">900</text>
+<line x1="76" y1="110.0" x2="534" y2="110.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="113.0" fill="#90a0b7" font-size="9" text-anchor="end">1200</text>
+<rect x="92.2" y="154.6" width="38.0" height="131.4" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="111.2" y="150.6" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">896</text>
+<rect x="136.2" y="164.5" width="38.0" height="121.5" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="155.2" y="160.5" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">828</text>
+<text x="133.2" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">0.92x</text>
+<text x="133.2" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">0% (y=1.6%)</text>
+<rect x="206.8" y="197.3" width="38.0" height="88.7" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="225.8" y="193.3" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">605</text>
+<rect x="250.8" y="203.2" width="38.0" height="82.8" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="269.8" y="199.2" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">565</text>
+<text x="247.8" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">0.93x</text>
+<text x="247.8" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">1% (y=7.8%)</text>
+<rect x="321.2" y="203.0" width="38.0" height="83.0" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="340.2" y="199.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">566</text>
+<rect x="365.2" y="206.6" width="38.0" height="79.4" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="384.2" y="202.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">541</text>
+<text x="362.2" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">0.96x</text>
+<text x="362.2" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">2% (y=12.5%)</text>
+<rect x="435.8" y="286.0" width="38.0" height="0.0" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="454.8" y="282.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">0</text>
+<rect x="479.8" y="199.0" width="38.0" height="87.0" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="498.8" y="195.0" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">593</text>
+<text x="476.8" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">5% (y=22.7%)</text>
+<rect x="576" y="72" width="528" height="250" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="590" y="94" fill="#e6edf3" font-size="13" font-weight="700">Unthrottled Links (Full VM Speed) — Completion Time (s, lower is better)</text>
+<line x1="624" y1="286.0" x2="1086" y2="286.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="289.0" fill="#90a0b7" font-size="9" text-anchor="end">0.0s</text>
+<line x1="624" y1="242.0" x2="1086" y2="242.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="245.0" fill="#90a0b7" font-size="9" text-anchor="end">10.0s</text>
+<line x1="624" y1="198.0" x2="1086" y2="198.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="201.0" fill="#90a0b7" font-size="9" text-anchor="end">20.0s</text>
+<line x1="624" y1="154.0" x2="1086" y2="154.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="157.0" fill="#90a0b7" font-size="9" text-anchor="end">30.0s</text>
+<line x1="624" y1="110.0" x2="1086" y2="110.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="113.0" fill="#90a0b7" font-size="9" text-anchor="end">40.0s</text>
+<rect x="640.8" y="277.8" width="38.0" height="8.2" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="659.8" y="273.8" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">1.87s</text>
+<rect x="684.8" y="277.1" width="38.0" height="8.9" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="703.8" y="273.1" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">2.02s</text>
+<text x="681.8" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">--8% time</text>
+<text x="681.8" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">0% loss</text>
+<rect x="756.2" y="273.8" width="38.0" height="12.2" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="775.2" y="269.8" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">2.77s</text>
+<rect x="800.2" y="272.9" width="38.0" height="13.1" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="819.2" y="268.9" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">2.97s</text>
+<text x="797.2" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">--7% time</text>
+<text x="797.2" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">1% loss</text>
+<rect x="871.8" y="273.0" width="38.0" height="13.0" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="890.8" y="269.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">2.96s</text>
+<rect x="915.8" y="272.4" width="38.0" height="13.6" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="934.8" y="268.4" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">3.10s</text>
+<text x="912.8" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">--5% time</text>
+<text x="912.8" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">2% loss</text>
+<rect x="987.2" y="166.4" width="38.0" height="119.6" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="1006.2" y="162.4" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">27.17s</text>
+<rect x="1031.2" y="273.6" width="38.0" height="12.4" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="1050.2" y="269.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">2.83s</text>
+<text x="1028.2" y="313" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">-90% time</text>
+<text x="1028.2" y="300" fill="#e6edf3" font-size="10" text-anchor="middle">5% loss</text>
+<rect x="24" y="344" width="528" height="250" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="38" y="366" fill="#e6edf3" font-size="13" font-weight="700">Link Cap = 300 Mbps/path (Single: 300M | Dual: 600M) — Effective Goodput (Mbps)</text>
+<line x1="76" y1="558.0" x2="534" y2="558.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="561.0" fill="#90a0b7" font-size="9" text-anchor="end">0</text>
+<line x1="76" y1="514.0" x2="534" y2="514.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="517.0" fill="#90a0b7" font-size="9" text-anchor="end">200</text>
+<line x1="76" y1="470.0" x2="534" y2="470.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="473.0" fill="#90a0b7" font-size="9" text-anchor="end">400</text>
+<line x1="76" y1="426.0" x2="534" y2="426.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="429.0" fill="#90a0b7" font-size="9" text-anchor="end">600</text>
+<line x1="76" y1="382.0" x2="534" y2="382.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="70" y="385.0" fill="#90a0b7" font-size="9" text-anchor="end">800</text>
+<rect x="92.2" y="498.5" width="38.0" height="59.5" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="111.2" y="494.5" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">271</text>
+<rect x="136.2" y="438.5" width="38.0" height="119.5" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="155.2" y="434.5" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">543</text>
+<text x="133.2" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">2.01x</text>
+<text x="133.2" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">0% (y=1.6%)</text>
+<rect x="206.8" y="504.6" width="38.0" height="53.4" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="225.8" y="500.6" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">243</text>
+<rect x="250.8" y="459.6" width="38.0" height="98.4" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="269.8" y="455.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">447</text>
+<text x="247.8" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">1.84x</text>
+<text x="247.8" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">1% (y=7.8%)</text>
+<rect x="321.2" y="506.5" width="38.0" height="51.5" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="340.2" y="502.5" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">234</text>
+<rect x="365.2" y="462.6" width="38.0" height="95.4" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="384.2" y="458.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">434</text>
+<text x="362.2" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">1.85x</text>
+<text x="362.2" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">2% (y=11.7%)</text>
+<rect x="435.8" y="510.1" width="38.0" height="47.9" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="454.8" y="506.1" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">218</text>
+<rect x="479.8" y="469.3" width="38.0" height="88.7" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="498.8" y="465.3" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">403</text>
+<text x="476.8" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">1.85x</text>
+<text x="476.8" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">5% (y=21.9%)</text>
+<rect x="576" y="344" width="528" height="250" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="590" y="366" fill="#e6edf3" font-size="13" font-weight="700">Link Cap = 300 Mbps/path (Single: 300M | Dual: 600M) — Completion Time (s, lower is better)</text>
+<line x1="624" y1="558.0" x2="1086" y2="558.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="561.0" fill="#90a0b7" font-size="9" text-anchor="end">0.0s</text>
+<line x1="624" y1="514.0" x2="1086" y2="514.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="517.0" fill="#90a0b7" font-size="9" text-anchor="end">2.5s</text>
+<line x1="624" y1="470.0" x2="1086" y2="470.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="473.0" fill="#90a0b7" font-size="9" text-anchor="end">5.0s</text>
+<line x1="624" y1="426.0" x2="1086" y2="426.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="429.0" fill="#90a0b7" font-size="9" text-anchor="end">7.5s</text>
+<line x1="624" y1="382.0" x2="1086" y2="382.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="618" y="385.0" fill="#90a0b7" font-size="9" text-anchor="end">10.0s</text>
+<rect x="640.8" y="448.9" width="38.0" height="109.1" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="659.8" y="444.9" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">6.20s</text>
+<rect x="684.8" y="503.6" width="38.0" height="54.4" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="703.8" y="499.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">3.09s</text>
+<text x="681.8" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">-50% time</text>
+<text x="681.8" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">0% loss</text>
+<rect x="756.2" y="436.4" width="38.0" height="121.6" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="775.2" y="432.4" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">6.91s</text>
+<rect x="800.2" y="492.0" width="38.0" height="66.0" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="819.2" y="488.0" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">3.75s</text>
+<text x="797.2" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">-46% time</text>
+<text x="797.2" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">1% loss</text>
+<rect x="871.8" y="432.0" width="38.0" height="126.0" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="890.8" y="428.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">7.16s</text>
+<rect x="915.8" y="489.9" width="38.0" height="68.1" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="934.8" y="485.9" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">3.87s</text>
+<text x="912.8" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">-46% time</text>
+<text x="912.8" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">2% loss</text>
+<rect x="987.2" y="422.3" width="38.0" height="135.7" rx="3" fill="#f59e0b" fill-opacity="0.9"/>
+<text x="1006.2" y="418.3" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">7.71s</text>
+<rect x="1031.2" y="484.8" width="38.0" height="73.2" rx="3" fill="#22c55e" fill-opacity="0.9"/>
+<text x="1050.2" y="480.8" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">4.16s</text>
+<text x="1028.2" y="585" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">-46% time</text>
+<text x="1028.2" y="572" fill="#e6edf3" font-size="10" text-anchor="middle">5% loss</text>
+</svg>

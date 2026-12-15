@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1128 360" width="1128" height="360" style="font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#0f1419;border-radius:10px;">
+<rect width="1128" height="360" rx="10" fill="#0f1419"/>
+<text x="24" y="30" fill="#e6edf3" font-size="18" font-weight="700">Goodput &amp; File Integrity vs Per-Hop Loss (200.0 MiB Dual-Path 6-Hop Mesh)</text>
+<text x="24" y="49" fill="#90a0b7" font-size="12">BATS maintains ~300+ Mbps &amp; 100% SHA-256 across 0%–5% per-hop loss; Raw TCP collapses under multi-hop loss; Raw UDP loses packets</text>
+<rect x="24" y="62" width="528" height="272" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="38" y="86" fill="#e6edf3" font-size="14" font-weight="700">Effective Goodput (Mbps) vs Per-Hop Loss</text>
+<line x1="84" y1="290.0" x2="528" y2="290.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="76" y="294.0" fill="#90a0b7" font-size="10" text-anchor="end">0</text>
+<line x1="84" y1="244.0" x2="528" y2="244.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="76" y="248.0" fill="#90a0b7" font-size="10" text-anchor="end">1250</text>
+<line x1="84" y1="198.0" x2="528" y2="198.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="76" y="202.0" fill="#90a0b7" font-size="10" text-anchor="end">2500</text>
+<line x1="84" y1="152.0" x2="528" y2="152.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="76" y="156.0" fill="#90a0b7" font-size="10" text-anchor="end">3750</text>
+<line x1="84" y1="106.0" x2="528" y2="106.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="76" y="110.0" fill="#90a0b7" font-size="10" text-anchor="end">5000</text>
+<line x1="84.0" y1="106" x2="84.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="84.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">0%</text>
+<line x1="232.0" y1="106" x2="232.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="232.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">1%</text>
+<line x1="380.0" y1="106" x2="380.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="380.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">2%</text>
+<line x1="528.0" y1="106" x2="528.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="528.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">5%</text>
+<text x="306.0" y="325" fill="#90a0b7" font-size="11" text-anchor="middle">Per-Hop Loss (%)</text>
+<polyline fill="none" stroke="#f59e0b" stroke-width="2.6" points="84.0,150.0 232.0,289.0 380.0,289.8 528.0,290.0"/>
+<circle cx="84.0" cy="150.0" r="5" fill="#f59e0b" stroke="#f59e0b" stroke-width="2.2"/>
+<text x="84.0" y="140.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">3804</text>
+<circle cx="232.0" cy="289.0" r="5" fill="#f59e0b" stroke="#f59e0b" stroke-width="2.2"/>
+<text x="232.0" y="279.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">27</text>
+<circle cx="380.0" cy="289.8" r="5" fill="#f59e0b" stroke="#f59e0b" stroke-width="2.2"/>
+<text x="380.0" y="279.8" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">6.0</text>
+<circle cx="528.0" cy="290.0" r="5" fill="#0f1419" stroke="#f59e0b" stroke-width="2.2"/>
+<text x="528.0" y="280.0" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">0.7</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="6,4" points="84.0,238.0 232.0,259.7 380.0,259.3 528.0,270.1"/>
+<circle cx="84.0" cy="238.0" r="5" fill="#38bdf8" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="84.0" y="228.0" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">1413</text>
+<circle cx="232.0" cy="259.7" r="5" fill="#0f1419" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="232.0" y="249.7" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">822*</text>
+<circle cx="380.0" cy="259.3" r="5" fill="#0f1419" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="380.0" y="249.3" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">834*</text>
+<circle cx="528.0" cy="270.1" r="5" fill="#0f1419" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="528.0" y="260.1" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">540*</text>
+<polyline fill="none" stroke="#22c55e" stroke-width="2.6" points="84.0,260.6 232.0,270.7 380.0,272.6 528.0,266.6"/>
+<circle cx="84.0" cy="260.6" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="84.0" y="250.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">798</text>
+<circle cx="232.0" cy="270.7" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="232.0" y="260.7" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">525</text>
+<circle cx="380.0" cy="272.6" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="380.0" y="262.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">473</text>
+<circle cx="528.0" cy="266.6" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="528.0" y="256.6" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">637</text>
+<circle cx="292" cy="82" r="4" fill="#f59e0b"/>
+<text x="299" y="86" fill="#90a0b7" font-size="10">Raw TCP</text>
+<circle cx="359" cy="82" r="4" fill="#38bdf8"/>
+<text x="366" y="86" fill="#90a0b7" font-size="10">Raw UDP*</text>
+<circle cx="472" cy="82" r="4" fill="#22c55e"/>
+<text x="479" y="86" fill="#90a0b7" font-size="10">BATS (100% SHA-256)</text>
+<rect x="576" y="62" width="528" height="272" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="590" y="86" fill="#e6edf3" font-size="14" font-weight="700">File Delivery Ratio (%) &amp; BATS Redundancy y%</text>
+<line x1="630" y1="290.0" x2="1080" y2="290.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="622" y="294.0" fill="#90a0b7" font-size="10" text-anchor="end">0%</text>
+<line x1="630" y1="253.2" x2="1080" y2="253.2" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="622" y="257.2" fill="#90a0b7" font-size="10" text-anchor="end">20%</text>
+<line x1="630" y1="216.4" x2="1080" y2="216.4" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="622" y="220.4" fill="#90a0b7" font-size="10" text-anchor="end">40%</text>
+<line x1="630" y1="179.6" x2="1080" y2="179.6" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="622" y="183.6" fill="#90a0b7" font-size="10" text-anchor="end">60%</text>
+<line x1="630" y1="142.8" x2="1080" y2="142.8" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="622" y="146.8" fill="#90a0b7" font-size="10" text-anchor="end">80%</text>
+<line x1="630" y1="106.0" x2="1080" y2="106.0" stroke="#263040" stroke-dasharray="3,3"/>
+<text x="622" y="110.0" fill="#90a0b7" font-size="10" text-anchor="end">100%</text>
+<line x1="630.0" y1="106" x2="630.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="630.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">0%</text>
+<line x1="780.0" y1="106" x2="780.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="780.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">1%</text>
+<line x1="930.0" y1="106" x2="930.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="930.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">2%</text>
+<line x1="1080.0" y1="106" x2="1080.0" y2="290" stroke="#263040" stroke-dasharray="2,4"/>
+<text x="1080.0" y="308" fill="#90a0b7" font-size="11" text-anchor="middle">5%</text>
+<text x="855.0" y="325" fill="#90a0b7" font-size="11" text-anchor="middle">Per-Hop Loss (%)</text>
+<polyline fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-dasharray="4,3" points="630.0,106.0 780.0,106.0 930.0,106.0 1080.0,281.1"/>
+<circle cx="630.0" cy="106.0" r="5" fill="#f59e0b" stroke="#f59e0b" stroke-width="2.2"/>
+<circle cx="780.0" cy="106.0" r="5" fill="#f59e0b" stroke="#f59e0b" stroke-width="2.2"/>
+<circle cx="930.0" cy="106.0" r="5" fill="#f59e0b" stroke="#f59e0b" stroke-width="2.2"/>
+<circle cx="1080.0" cy="281.1" r="5" fill="#0f1419" stroke="#f59e0b" stroke-width="2.2"/>
+<text x="1080.0" y="271.1" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">4.8% (cap)</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.6" points="630.0,106.0 780.0,116.5 930.0,127.2 1080.0,154.8"/>
+<circle cx="630.0" cy="106.0" r="5" fill="#38bdf8" stroke="#38bdf8" stroke-width="2.2"/>
+<circle cx="780.0" cy="116.5" r="5" fill="#0f1419" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="780.0" y="132.5" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">94.3%</text>
+<circle cx="930.0" cy="127.2" r="5" fill="#0f1419" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="930.0" y="143.2" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">88.5%</text>
+<circle cx="1080.0" cy="154.8" r="5" fill="#0f1419" stroke="#38bdf8" stroke-width="2.2"/>
+<text x="1080.0" y="170.8" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">73.5%</text>
+<polyline fill="none" stroke="#22c55e" stroke-width="2.6" points="630.0,106.0 780.0,106.0 930.0,106.0 1080.0,106.0"/>
+<circle cx="630.0" cy="106.0" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="630.0" y="96.0" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">100% (y=1.6%)</text>
+<circle cx="780.0" cy="106.0" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="780.0" y="96.0" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">100% (y=7.8%)</text>
+<circle cx="930.0" cy="106.0" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="930.0" y="96.0" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">100% (y=11.7%)</text>
+<circle cx="1080.0" cy="106.0" r="5" fill="#22c55e" stroke="#22c55e" stroke-width="2.2"/>
+<text x="1080.0" y="96.0" fill="#22c55e" font-size="10" font-weight="700" text-anchor="middle">100% (y=21.1%)</text>
+</svg>

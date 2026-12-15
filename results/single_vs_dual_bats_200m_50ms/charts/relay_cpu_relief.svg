@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1128 504" width="1128" height="504" style="font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#0f1419;border-radius:10px;">
+<rect width="1128" height="504" rx="10" fill="#0f1419"/>
+<text x="24" y="30" fill="#e6edf3" font-size="18" font-weight="700">12-VM Per-Hop Active CPU% Profile: Single-Path vs Dual-Path Load Balancing</text>
+<text x="24" y="49" fill="#90a0b7" font-size="12">Dual-Path offloads Path A relays (m3002–m3012) and puts Path B relays (m3005–m3015) to work in parallel</text>
+<rect x="24" y="56" width="12" height="10" rx="2" fill="#f59e0b"/><text x="41" y="65" fill="#e6edf3" font-size="11">Single-Path Active CPU%</text><rect x="209" y="56" width="12" height="10" rx="2" fill="#22c55e"/><text x="226" y="65" fill="#e6edf3" font-size="11">Dual-Path Active CPU%</text>
+<rect x="24" y="72" width="528" height="195" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="36" y="92" fill="#e6edf3" font-size="12" font-weight="700">Unthrottled @ 1% Loss — 12-VM Active CPU%</text>
+<line x1="62" y1="235.0" x2="540" y2="235.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="238.0" fill="#90a0b7" font-size="9" text-anchor="end">0%</text>
+<line x1="62" y1="202.8" x2="540" y2="202.8" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="205.8" fill="#90a0b7" font-size="9" text-anchor="end">25%</text>
+<line x1="62" y1="170.5" x2="540" y2="170.5" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="173.5" fill="#90a0b7" font-size="9" text-anchor="end">50%</text>
+<line x1="62" y1="138.2" x2="540" y2="138.2" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="141.2" fill="#90a0b7" font-size="9" text-anchor="end">75%</text>
+<line x1="62" y1="106.0" x2="540" y2="106.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="109.0" fill="#90a0b7" font-size="9" text-anchor="end">100%</text>
+<rect x="66.8" y="114.9" width="14.3" height="120.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="82.7" y="117.5" width="14.3" height="117.5" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="81.9" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n01</text>
+<line x1="101.8" y1="106" x2="101.8" y2="235" stroke="#2a3342"/>
+<rect x="106.6" y="121.0" width="14.3" height="114.0" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="122.5" y="156.6" width="14.3" height="78.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="121.8" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n02</text>
+<rect x="146.4" y="138.3" width="14.3" height="96.7" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="162.4" y="168.2" width="14.3" height="66.8" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="161.6" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n03</text>
+<rect x="186.3" y="160.9" width="14.3" height="74.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="202.2" y="178.6" width="14.3" height="56.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="201.4" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n04</text>
+<rect x="226.1" y="167.9" width="14.3" height="67.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="242.0" y="183.5" width="14.3" height="51.5" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="241.2" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n08</text>
+<rect x="265.9" y="151.1" width="14.3" height="83.9" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="281.9" y="169.4" width="14.3" height="65.6" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="281.1" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n12</text>
+<line x1="301.0" y1="106" x2="301.0" y2="235" stroke="#2a3342"/>
+<rect x="305.8" y="214.4" width="14.3" height="20.6" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="321.7" y="156.9" width="14.3" height="78.1" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="320.9" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n05</text>
+<rect x="345.6" y="230.3" width="14.3" height="4.7" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="361.5" y="188.7" width="14.3" height="46.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="360.8" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n09</text>
+<rect x="385.4" y="214.6" width="14.3" height="20.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="401.4" y="163.6" width="14.3" height="71.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="400.6" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n13</text>
+<rect x="425.3" y="213.7" width="14.3" height="21.3" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="441.2" y="164.0" width="14.3" height="71.0" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="440.4" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n14</text>
+<rect x="465.1" y="221.6" width="14.3" height="13.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="481.0" y="183.0" width="14.3" height="52.0" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="480.3" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n15</text>
+<line x1="500.2" y1="106" x2="500.2" y2="235" stroke="#2a3342"/>
+<rect x="504.9" y="114.3" width="14.3" height="120.7" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="520.9" y="117.1" width="14.3" height="117.9" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="520.1" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n16</text>
+<text x="81.9" y="260" fill="#f59e0b" font-size="8" text-anchor="middle">Src</text>
+<text x="201.4" y="260" fill="#3b82f6" font-size="8" text-anchor="middle">Path A (DSCP 10)</text>
+<text x="400.6" y="260" fill="#a855f7" font-size="8" text-anchor="middle">Path B (DSCP 12)</text>
+<text x="520.1" y="260" fill="#22c55e" font-size="8" text-anchor="middle">Dst</text>
+<rect x="576" y="72" width="528" height="195" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="588" y="92" fill="#e6edf3" font-size="12" font-weight="700">Unthrottled @ 5% Loss — 12-VM Active CPU%</text>
+<line x1="614" y1="235.0" x2="1092" y2="235.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="238.0" fill="#90a0b7" font-size="9" text-anchor="end">0%</text>
+<line x1="614" y1="202.8" x2="1092" y2="202.8" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="205.8" fill="#90a0b7" font-size="9" text-anchor="end">25%</text>
+<line x1="614" y1="170.5" x2="1092" y2="170.5" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="173.5" fill="#90a0b7" font-size="9" text-anchor="end">50%</text>
+<line x1="614" y1="138.2" x2="1092" y2="138.2" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="141.2" fill="#90a0b7" font-size="9" text-anchor="end">75%</text>
+<line x1="614" y1="106.0" x2="1092" y2="106.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="109.0" fill="#90a0b7" font-size="9" text-anchor="end">100%</text>
+<rect x="618.8" y="119.5" width="14.3" height="115.5" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="634.7" y="112.6" width="14.3" height="122.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="633.9" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n01</text>
+<line x1="653.8" y1="106" x2="653.8" y2="235" stroke="#2a3342"/>
+<rect x="658.6" y="119.9" width="14.3" height="115.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="674.5" y="141.6" width="14.3" height="93.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="673.8" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n02</text>
+<rect x="698.4" y="141.4" width="14.3" height="93.6" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="714.4" y="149.8" width="14.3" height="85.2" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="713.6" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n03</text>
+<rect x="738.3" y="161.5" width="14.3" height="73.5" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="754.2" y="156.5" width="14.3" height="78.5" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="753.4" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n04</text>
+<rect x="778.1" y="167.3" width="14.3" height="67.7" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="794.0" y="167.2" width="14.3" height="67.8" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="793.2" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n08</text>
+<rect x="817.9" y="152.7" width="14.3" height="82.3" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="833.9" y="151.1" width="14.3" height="83.9" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="833.1" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n12</text>
+<line x1="853.0" y1="106" x2="853.0" y2="235" stroke="#2a3342"/>
+<rect x="857.8" y="221.1" width="14.3" height="13.9" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="873.7" y="142.6" width="14.3" height="92.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="872.9" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n05</text>
+<rect x="897.6" y="229.9" width="14.3" height="5.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="913.5" y="165.2" width="14.3" height="69.8" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="912.8" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n09</text>
+<rect x="937.4" y="221.1" width="14.3" height="13.9" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="953.4" y="165.6" width="14.3" height="69.4" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="952.6" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n13</text>
+<rect x="977.3" y="221.7" width="14.3" height="13.3" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="993.2" y="145.7" width="14.3" height="89.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="992.4" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n14</text>
+<rect x="1017.1" y="220.9" width="14.3" height="14.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="1033.0" y="162.3" width="14.3" height="72.7" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="1032.2" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n15</text>
+<line x1="1052.2" y1="106" x2="1052.2" y2="235" stroke="#2a3342"/>
+<rect x="1056.9" y="124.1" width="14.3" height="110.9" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="1072.9" y="117.0" width="14.3" height="118.0" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="1072.1" y="248" fill="#90a0b7" font-size="9" text-anchor="middle">n16</text>
+<text x="633.9" y="260" fill="#f59e0b" font-size="8" text-anchor="middle">Src</text>
+<text x="753.4" y="260" fill="#3b82f6" font-size="8" text-anchor="middle">Path A (DSCP 10)</text>
+<text x="952.6" y="260" fill="#a855f7" font-size="8" text-anchor="middle">Path B (DSCP 12)</text>
+<text x="1072.1" y="260" fill="#22c55e" font-size="8" text-anchor="middle">Dst</text>
+<rect x="24" y="285" width="528" height="195" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="36" y="305" fill="#e6edf3" font-size="12" font-weight="700">300M/path @ 1% Loss — 12-VM Active CPU%</text>
+<line x1="62" y1="448.0" x2="540" y2="448.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="451.0" fill="#90a0b7" font-size="9" text-anchor="end">0%</text>
+<line x1="62" y1="415.8" x2="540" y2="415.8" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="418.8" fill="#90a0b7" font-size="9" text-anchor="end">25%</text>
+<line x1="62" y1="383.5" x2="540" y2="383.5" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="386.5" fill="#90a0b7" font-size="9" text-anchor="end">50%</text>
+<line x1="62" y1="351.2" x2="540" y2="351.2" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="354.2" fill="#90a0b7" font-size="9" text-anchor="end">75%</text>
+<line x1="62" y1="319.0" x2="540" y2="319.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="57" y="322.0" fill="#90a0b7" font-size="9" text-anchor="end">100%</text>
+<rect x="66.8" y="403.3" width="14.3" height="44.7" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="82.7" y="383.8" width="14.3" height="64.2" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="81.9" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n01</text>
+<line x1="101.8" y1="319" x2="101.8" y2="448" stroke="#2a3342"/>
+<rect x="106.6" y="399.9" width="14.3" height="48.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="122.5" y="405.4" width="14.3" height="42.6" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="121.8" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n02</text>
+<rect x="146.4" y="393.2" width="14.3" height="54.8" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="162.4" y="411.2" width="14.3" height="36.8" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="161.6" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n03</text>
+<rect x="186.3" y="404.1" width="14.3" height="43.9" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="202.2" y="414.7" width="14.3" height="33.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="201.4" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n04</text>
+<rect x="226.1" y="410.8" width="14.3" height="37.2" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="242.0" y="421.7" width="14.3" height="26.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="241.2" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n08</text>
+<rect x="265.9" y="391.9" width="14.3" height="56.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="281.9" y="401.0" width="14.3" height="47.0" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="281.1" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n12</text>
+<line x1="301.0" y1="319" x2="301.0" y2="448" stroke="#2a3342"/>
+<rect x="305.8" y="433.9" width="14.3" height="14.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="321.7" y="414.3" width="14.3" height="33.7" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="320.9" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n05</text>
+<rect x="345.6" y="443.4" width="14.3" height="4.6" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="361.5" y="421.8" width="14.3" height="26.2" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="360.8" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n09</text>
+<rect x="385.4" y="427.9" width="14.3" height="20.1" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="401.4" y="401.7" width="14.3" height="46.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="400.6" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n13</text>
+<rect x="425.3" y="428.8" width="14.3" height="19.2" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="441.2" y="404.2" width="14.3" height="43.8" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="440.4" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n14</text>
+<rect x="465.1" y="433.6" width="14.3" height="14.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="481.0" y="404.5" width="14.3" height="43.5" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="480.3" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n15</text>
+<line x1="500.2" y1="319" x2="500.2" y2="448" stroke="#2a3342"/>
+<rect x="504.9" y="376.5" width="14.3" height="71.5" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="520.9" y="344.4" width="14.3" height="103.6" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="520.1" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n16</text>
+<text x="81.9" y="473" fill="#f59e0b" font-size="8" text-anchor="middle">Src</text>
+<text x="201.4" y="473" fill="#3b82f6" font-size="8" text-anchor="middle">Path A (DSCP 10)</text>
+<text x="400.6" y="473" fill="#a855f7" font-size="8" text-anchor="middle">Path B (DSCP 12)</text>
+<text x="520.1" y="473" fill="#22c55e" font-size="8" text-anchor="middle">Dst</text>
+<rect x="576" y="285" width="528" height="195" rx="8" fill="#181d26" stroke="#2a3342"/>
+<text x="588" y="305" fill="#e6edf3" font-size="12" font-weight="700">300M/path @ 5% Loss — 12-VM Active CPU%</text>
+<line x1="614" y1="448.0" x2="1092" y2="448.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="451.0" fill="#90a0b7" font-size="9" text-anchor="end">0%</text>
+<line x1="614" y1="415.8" x2="1092" y2="415.8" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="418.8" fill="#90a0b7" font-size="9" text-anchor="end">25%</text>
+<line x1="614" y1="383.5" x2="1092" y2="383.5" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="386.5" fill="#90a0b7" font-size="9" text-anchor="end">50%</text>
+<line x1="614" y1="351.2" x2="1092" y2="351.2" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="354.2" fill="#90a0b7" font-size="9" text-anchor="end">75%</text>
+<line x1="614" y1="319.0" x2="1092" y2="319.0" stroke="#263040" stroke-dasharray="2,3"/>
+<text x="609" y="322.0" fill="#90a0b7" font-size="9" text-anchor="end">100%</text>
+<rect x="618.8" y="398.3" width="14.3" height="49.7" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="634.7" y="389.8" width="14.3" height="58.2" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="633.9" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n01</text>
+<line x1="653.8" y1="319" x2="653.8" y2="448" stroke="#2a3342"/>
+<rect x="658.6" y="405.6" width="14.3" height="42.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="674.5" y="408.3" width="14.3" height="39.7" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="673.8" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n02</text>
+<rect x="698.4" y="392.0" width="14.3" height="56.0" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="714.4" y="408.5" width="14.3" height="39.5" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="713.6" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n03</text>
+<rect x="738.3" y="393.7" width="14.3" height="54.3" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="754.2" y="414.7" width="14.3" height="33.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="753.4" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n04</text>
+<rect x="778.1" y="406.5" width="14.3" height="41.5" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="794.0" y="421.0" width="14.3" height="27.0" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="793.2" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n08</text>
+<rect x="817.9" y="394.6" width="14.3" height="53.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="833.9" y="391.1" width="14.3" height="56.9" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="833.1" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n12</text>
+<line x1="853.0" y1="319" x2="853.0" y2="448" stroke="#2a3342"/>
+<rect x="857.8" y="428.7" width="14.3" height="19.3" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="873.7" y="406.7" width="14.3" height="41.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="872.9" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n05</text>
+<rect x="897.6" y="442.6" width="14.3" height="5.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="913.5" y="425.7" width="14.3" height="22.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="912.8" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n09</text>
+<rect x="937.4" y="433.4" width="14.3" height="14.6" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="953.4" y="414.7" width="14.3" height="33.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="952.6" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n13</text>
+<rect x="977.3" y="430.0" width="14.3" height="18.0" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="993.2" y="403.8" width="14.3" height="44.2" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="992.4" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n14</text>
+<rect x="1017.1" y="430.6" width="14.3" height="17.4" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="1033.0" y="414.7" width="14.3" height="33.3" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="1032.2" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n15</text>
+<line x1="1052.2" y1="319" x2="1052.2" y2="448" stroke="#2a3342"/>
+<rect x="1056.9" y="398.1" width="14.3" height="49.9" rx="2" fill="#f59e0b" fill-opacity="0.88"/>
+<rect x="1072.9" y="366.9" width="14.3" height="81.1" rx="2" fill="#22c55e" fill-opacity="0.88"/>
+<text x="1072.1" y="461" fill="#90a0b7" font-size="9" text-anchor="middle">n16</text>
+<text x="633.9" y="473" fill="#f59e0b" font-size="8" text-anchor="middle">Src</text>
+<text x="753.4" y="473" fill="#3b82f6" font-size="8" text-anchor="middle">Path A (DSCP 10)</text>
+<text x="952.6" y="473" fill="#a855f7" font-size="8" text-anchor="middle">Path B (DSCP 12)</text>
+<text x="1072.1" y="473" fill="#22c55e" font-size="8" text-anchor="middle">Dst</text>
+</svg>

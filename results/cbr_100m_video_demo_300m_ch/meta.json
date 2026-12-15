@@ -1,0 +1,17 @@
+{
+  "tag": "cbr_100m_video_demo_300m_ch",
+  "channel_cap_mbps": 300,
+  "raw_video_mbps": 100.0,
+  "src_pace_mbps": 124,
+  "file_bytes": 209715200,
+  "file_mib": 200.0,
+  "bats_k": 1024,
+  "bats_t": 1370,
+  "bats_n": 154,
+  "redundancy_pct": 20.31,
+  "telemetry_ms": 50,
+  "telemetry_hz": 20.0,
+  "exp_start_ms": 1796879770910,
+  "exp_end_ms": 1796879920626,
+  "grafana_url": "http://10.173.248.48:3000/d/bats-mesh-16vm/bats-mesh-16-vm-monitor-m3001-m3016?orgId=1&from=1796879770910&to=1796879920626"
+}
