@@ -80,28 +80,42 @@ This builds all 5 binaries into `build/`:
 
 ## Quick Start: 3-Way Synchronized Live Video Demo
 
-Streams the same 640×360@25fps 1.67 Mbps H.264 MPEG-TS video simultaneously across **(1) 6-hop Raw UDP**, **(2) Single-Path BATS**, and **(3) Dual-Path BATS** (`K=256, T=376B, N=37, y=15.62%`), with atomic zero-restart `tc netem` loss switching:
+Streams the same looped 640×360@25fps 1.67 Mbps H.264 MPEG-TS video simultaneously across **(1) 6-hop Raw UDP**, **(2) Single-Path BATS**, and **(3) Dual-Path BATS**, with **profile-based initialization** and **zero-restart runtime control** over total channel error rate per path, sender redundancy per flow, and channel capacity per path.
+
+### One-Click Automated Setup & Start (Recommended on `be0`)
 
 ```bash
-# Start all 3 synchronized streams at 0% / 0% per-hop loss
-python3 scripts/live_3way_demo.py start --loss-a 0 --loss-b 0
+# Full setup (4x4 DSCP mesh + compile + 12-VM Ansible deploy) AND auto-start demo
+./scripts/demo.sh up --profile configs/demo_default.yaml
 
-# Atomically mutate per-hop loss while playing (zero restart)
-python3 scripts/live_3way_demo.py loss --loss-a 3 --loss-b 0
-python3 scripts/live_3way_demo.py loss --loss-a 5 --loss-b 0
-python3 scripts/live_3way_demo.py loss --loss-a 5 --loss-b 5
-python3 scripts/live_3way_demo.py loss --loss-a 0 --loss-b 0
+# Or run from a dev laptop (automatically rsyncs to be0 and executes there)
+./scripts/demo.sh --remote be0 up --profile configs/demo_default.yaml
+
+# Fast restart with another profile (skips rebuild/redeploy)
+./scripts/demo.sh start --profile configs/demo_path_fault.yaml
+./scripts/demo.sh start --profile configs/demo_low_capacity.yaml
+
+# CLI runtime parameter adjustment (zero restart)
+./scripts/demo.sh set --error-a 26.5 --error-b 0 --redundancy-single 25 --redundancy-dual 15.6 --cap-a 20 --cap-b 100
 
 # Live terminal stats & cleanup
-python3 scripts/live_3way_demo.py status
-python3 scripts/live_3way_demo.py stop
+./scripts/demo.sh status
+./scripts/demo.sh stop
 ```
 
-- **Live Telemetry Dashboard**: `http://10.173.248.48:8088/`
-- **Remote VLC Network Streams**:
+- **Interactive Dashboard & Runtime Control UI** (sliders, up/down buttons, numeric readouts): `http://10.173.248.48:8088/`
+- **Remote VLC Network Streams (Looping)**:
   - `http://10.173.248.48:8088/raw.ts`
   - `http://10.173.248.48:8088/single.ts`
   - `http://10.173.248.48:8088/dual.ts`
+
+### Demo Config Profiles (`configs/`)
+
+- [`configs/demo_default.yaml`](configs/demo_default.yaml): Clean 0%/0% error, 15.63% redundancy (`N=37`), 100 Mbps/path, loop enabled.
+- [`configs/demo_path_fault.yaml`](configs/demo_path_fault.yaml): Asymmetric Path A fault (26.5% total error ≈ 5%/hop vs 0% on Path B).
+- [`configs/demo_low_capacity.yaml`](configs/demo_low_capacity.yaml): Constrained 5 Mbps/path capacity with 10% total error and 25% redundancy.
+
+- **Full Demo Report**: See [`docs/DEMO_REPORT.md`](docs/DEMO_REPORT.md) for the complete testbed setup, presentation scenarios, architecture walkthrough, parameter adjustment guide, and live verification summary.
 
 ## Curated Benchmark Results
 

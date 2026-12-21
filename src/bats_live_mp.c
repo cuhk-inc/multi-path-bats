@@ -23,6 +23,7 @@ extern int psi_load(const char *path);
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <math.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -363,7 +364,96 @@ typedef struct {
     uint64_t recode_seed;
     int quiet;
     int paths;
+    const char *ctrl_bind;
+    int ctrl_port;
 } Config;
+
+static void poll_ctrl_sock(int ctrl_fd, int K, int *n_batches, uint32_t gen) {
+    if (ctrl_fd < 0 || !n_batches) {
+        return;
+    }
+    int min_b = (K + BATS_M - 1) / BATS_M;
+    int max_b = BLMP_MAX_SYMS / BATS_M;
+    char msg[256];
+    for (;;) {
+        struct sockaddr_in from;
+        socklen_t flen = sizeof(from);
+        ssize_t n = recvfrom(ctrl_fd, msg, sizeof(msg) - 1, 0,
+                             (struct sockaddr *)&from, &flen);
+        if (n <= 0) {
+            break;
+        }
+        msg[n] = '\0';
+        int ok = 1;
+        int prev = *n_batches;
+        int req_b = 0;
+        double req_pct = 0.0;
+        if (sscanf(msg, "SET batches %d", &req_b) == 1 ||
+            sscanf(msg, "set batches %d", &req_b) == 1) {
+            if (req_b < min_b) req_b = min_b;
+            if (req_b > max_b) req_b = max_b;
+            *n_batches = req_b;
+        } else if (sscanf(msg, "SET redundancy %lf", &req_pct) == 1 ||
+                   sscanf(msg, "set redundancy %lf", &req_pct) == 1) {
+            if (req_pct < 0.0) req_pct = 0.0;
+            if (req_pct > 400.0) req_pct = 400.0;
+            double target_syms = (double)K * (1.0 + req_pct / 100.0);
+            int nb = (int)llround(target_syms / (double)BATS_M);
+            if (nb < min_b) nb = min_b;
+            if (nb > max_b) nb = max_b;
+            *n_batches = nb;
+        } else if (strncmp(msg, "GET", 3) == 0 || strncmp(msg, "get", 3) == 0) {
+            /* Query current settings only */
+        } else {
+            ok = 0;
+        }
+        if (*n_batches != prev) {
+            double red_pct = ((double)(*n_batches * BATS_M) / (double)K - 1.0) * 100.0;
+            log_msg("ctrl updated batches %d -> %d (redundancy=%.2f%%) at gen=%u",
+                    prev, *n_batches, red_pct, gen);
+        }
+        double cur_red = ((double)(*n_batches * BATS_M) / (double)K - 1.0) * 100.0;
+        char resp[256];
+        int rlen = snprintf(resp, sizeof(resp),
+                            "{\"ok\":%s,\"k\":%d,\"batches\":%d,\"redundancy_pct\":%.2f,\"gen\":%u}\n",
+                            ok ? "true" : "false", K, *n_batches, cur_red, gen);
+        if (rlen > 0) {
+            (void)sendto(ctrl_fd, resp, (size_t)rlen, 0,
+                         (const struct sockaddr *)&from, flen);
+        }
+    }
+}
+
+static void sleep_until_us_ctrl(uint64_t target_us, int ctrl_fd, int K,
+                                int *n_batches, uint32_t gen)
+{
+    while (!g_stop) {
+        if (ctrl_fd >= 0) {
+            poll_ctrl_sock(ctrl_fd, K, n_batches, gen);
+        }
+        uint64_t cur = now_us();
+        if (cur >= target_us) {
+            break;
+        }
+        uint64_t diff = target_us - cur;
+        if (ctrl_fd >= 0) {
+            int wait_ms = (int)(diff / 1000ull);
+            if (wait_ms > 20) wait_ms = 20;
+            if (wait_ms >= 1) {
+                struct pollfd pfd = { .fd = ctrl_fd, .events = POLLIN, .revents = 0 };
+                (void)poll(&pfd, 1, wait_ms);
+                continue;
+            }
+        }
+        if (diff > 50000ull) {
+            diff = 50000ull;
+        }
+        struct timespec req;
+        req.tv_sec = (time_t)(diff / 1000000ull);
+        req.tv_nsec = (long)((diff % 1000000ull) * 1000ull);
+        nanosleep(&req, NULL);
+    }
+}
 
 /* ============================================================================
  * SOURCE
@@ -563,13 +653,26 @@ static int run_source(const Config *cfg) {
         }
     }
 
+    int ctrl_fd = -1;
+    if (cfg->ctrl_port > 0) {
+        ctrl_fd = open_udp_sock(cfg->ctrl_bind, cfg->ctrl_port, -1, 1);
+        if (ctrl_fd < 0) {
+            log_msg("failed to open ctrl port %d", cfg->ctrl_port);
+            close(fd1);
+            if (fd2 >= 0) close(fd2);
+            return 1;
+        }
+        log_msg("ctrl listening on %s:%d",
+                cfg->ctrl_bind ? cfg->ctrl_bind : "0.0.0.0", cfg->ctrl_port);
+    }
+
     int n_batches = cfg->n_batches > 0 ? cfg->n_batches : ((cfg->K + cfg->K / 4 + BATS_M - 1) / BATS_M);
     size_t gen_bytes = (size_t)cfg->K * (size_t)cfg->T;
     uint8_t *buf = (uint8_t *)xcalloc(1, gen_bytes);
 
-    log_msg("role=source paths=%d K=%d T=%d batches=%d gen_bytes=%zu rate_kbps=%d tos=0x%x tos2=0x%x",
+    log_msg("role=source paths=%d K=%d T=%d batches=%d gen_bytes=%zu rate_kbps=%d tos=0x%x tos2=0x%x ctrl_port=%d",
             dual ? 2 : 1, cfg->K, cfg->T, n_batches, gen_bytes, cfg->rate_kbps,
-            cfg->tos >= 0 ? cfg->tos : 0, cfg->tos2 >= 0 ? cfg->tos2 : 0);
+            cfg->tos >= 0 ? cfg->tos : 0, cfg->tos2 >= 0 ? cfg->tos2 : 0, cfg->ctrl_port);
 
     uint64_t t0_us = now_us();
     uint64_t sent_a = 0, sent_b = 0;
@@ -582,6 +685,7 @@ static int run_source(const Config *cfg) {
         if (!fp) {
             perror("fopen ts-file");
             free(buf);
+            if (ctrl_fd >= 0) close(ctrl_fd);
             close(fd1);
             if (fd2 >= 0) close(fd2);
             return 1;
@@ -596,22 +700,26 @@ static int run_source(const Config *cfg) {
                 break;
             }
             size_t got = 0;
+            int loop_restarts = 0;
             while (got < gen_bytes && !g_stop) {
                 size_t r = fread(buf + got, 1, gen_bytes - got, fp);
                 if (r > 0) {
                     got += r;
+                    loop_restarts = 0;
                     continue;
                 }
                 if (cfg->loop) {
+                    if (++loop_restarts > 2) {
+                        break;
+                    }
                     clearerr(fp);
-                    fseek(fp, 0, SEEK_SET);
+                    if (fseek(fp, 0, SEEK_SET) != 0) {
+                        break;
+                    }
                     /* Keep TS packet alignment on loop boundary */
                     size_t rem = got % TS_PKT_SIZE;
                     if (rem != 0) {
                         got -= rem;
-                    }
-                    if (r == 0 && feof(fp)) {
-                        break;
                     }
                 } else {
                     break;
@@ -625,10 +733,11 @@ static int run_source(const Config *cfg) {
             }
 
             uint64_t sched_us = t0_us + (uint64_t)gen * gen_dur_us;
-            sleep_until_us(sched_us);
+            sleep_until_us_ctrl(sched_us, ctrl_fd, cfg->K, &n_batches, gen);
             if (g_stop) {
                 break;
             }
+            poll_ctrl_sock(ctrl_fd, cfg->K, &n_batches, gen);
             uint32_t pts_ms = (uint32_t)(((uint64_t)gen * gen_dur_us) / 1000ull);
             last_pts = pts_ms;
             if (send_generation(fd1, &peer1, fd2, &peer2, dual, buf, (uint32_t)got,
@@ -650,6 +759,7 @@ static int run_source(const Config *cfg) {
         int in_fd = open_udp_sock("127.0.0.1", cfg->udp_in_port, -1, 1);
         if (in_fd < 0) {
             free(buf);
+            if (ctrl_fd >= 0) close(ctrl_fd);
             close(fd1);
             if (fd2 >= 0) close(fd2);
             return 1;
@@ -661,6 +771,7 @@ static int run_source(const Config *cfg) {
         uint8_t tmp[4096];
 
         while (!g_stop) {
+            poll_ctrl_sock(ctrl_fd, cfg->K, &n_batches, gen);
             if (cfg->duration_sec > 0 && gen > 0 &&
                 (now_us() - t0_us) >= (uint64_t)cfg->duration_sec * 1000000ull) {
                 break;
@@ -736,6 +847,7 @@ static int run_source(const Config *cfg) {
             gen, total_bytes, sent_a, sent_b, elapsed_ms);
 
     free(buf);
+    if (ctrl_fd >= 0) close(ctrl_fd);
     close(fd1);
     if (fd2 >= 0) close(fd2);
     return 0;
@@ -1619,6 +1731,7 @@ static void usage(void) {
         "  Common: --flow N --k 256 --t 564 --seed 0xb1d2 --psi FILE --quiet\n"
         "  Source: --ts-file FILE --rate-kbps R [--loop] [--duration-sec S] | --udp-in PORT [--chunk-ms 250]\n"
         "          --to IP:PORT [--tos 0x28] [--to2 IP:PORT --tos2 0x30] [--tx-bind IP] [--batches N]\n"
+        "          [--ctrl-bind IP] [--ctrl-port PORT]\n"
         "  Relay:  --bind IP --listen PORT --to IP:PORT [--tx-bind IP] [--tos 0x28] [--flush-ms 4] [--recode-seed N] [--idle-sec N]\n"
         "  Dest:   --bind IP --listen PORT [--delay-ms 350] [--coalesce-ms 6] [--udp-out IP:PORT] [--udp-out2 IP:PORT]\n"
         "          [--save-ts FILE] [--stats-csv FILE] [--rate-kbps R] [--idle-sec N]\n");
@@ -1677,6 +1790,8 @@ int main(int argc, char **argv) {
         else if (strcmp(a, "--recode-seed") == 0 && v) { cfg.recode_seed = strtoull(v, NULL, 0); i++; }
         else if (strcmp(a, "--quiet") == 0) { cfg.quiet = 1; }
         else if (strcmp(a, "--paths") == 0 && v) { cfg.paths = atoi(v); i++; }
+        else if (strcmp(a, "--ctrl-bind") == 0 && v) { cfg.ctrl_bind = v; i++; }
+        else if (strcmp(a, "--ctrl-port") == 0 && v) { cfg.ctrl_port = atoi(v); i++; }
         else if (strcmp(a, "--help") == 0) { usage(); return 0; }
         else { log_msg("unknown arg: %s", a); usage(); return 1; }
     }

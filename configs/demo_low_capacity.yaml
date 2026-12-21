@@ -1,0 +1,34 @@
+# Constrained Bandwidth Profile (5 Mbps per path, moderate 10% total error)
+# Useful to demonstrate line-rate capacity limiting and redundancy trade-offs live.
+
+profile_name: "Constrained Line Rate (5 Mbps/path, 10% Error)"
+
+video:
+  ts_file: /home/nclab/bats_multipath/demo_3way_1600k_60s.ts
+  rate_kbps: 1670
+  loop: true
+  raw_mode: udp
+
+bats:
+  k: 256
+  t: 376
+  seed: "0xb1d2"
+  psi_file: /home/nclab/bats_multipath/psi_k256.txt
+  delay_ms: 480
+  flush_ms: 4
+  hops_per_path: 6
+
+runtime_params:
+  path_a_total_error_pct: 10.0
+  path_b_total_error_pct: 10.0
+  flow_single_redundancy_pct: 25.0
+  flow_dual_redundancy_pct: 25.0
+  path_a_capacity_mbps: 5.0
+  path_b_capacity_mbps: 5.0
+
+server:
+  http_port: 8088
+  m3016_http_port: 18088
+  ctrl_port_single: 19501
+  ctrl_port_dual: 19502
+  launch_vlc: true

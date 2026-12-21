@@ -1,0 +1,42 @@
+# Default profile for 3-Way Live Video Demo (Raw UDP | Single-Path BATS | Dual-Path BATS)
+# Topology: m3001 -> m3016 across two disjoint 6-hop paths (Path A: DSCP 0x28, Path B: DSCP 0x30)
+
+profile_name: "Default Balanced Demo (0% Error, 15.6% Redundancy, 100 Mbps)"
+
+video:
+  ts_file: /home/nclab/bats_multipath/demo_3way_1600k_60s.ts
+  rate_kbps: 1670
+  loop: true
+  raw_mode: udp          # udp = 6-hop Raw UDP (no BATS), ref = lossless reference
+
+bats:
+  k: 256
+  t: 376                 # 2 x 188B MPEG-TS packets
+  seed: "0xb1d2"
+  psi_file: /home/nclab/bats_multipath/psi_k256.txt
+  delay_ms: 480
+  flush_ms: 4
+  hops_per_path: 6
+
+runtime_params:
+  # a) Total end-to-end channel error rate on each 6-hop path (%)
+  #    Converted to per-hop tc netem loss via: p_hop = 1 - (1 - P_total)^(1/6)
+  path_a_total_error_pct: 0.0
+  path_b_total_error_pct: 0.0
+
+  # b) Sender redundancy per flow (%)
+  #    Converted to BATS batch count via: N = ceil(K * (1 + y/100) / 8)
+  #    For K=256: 15.6% -> N=37 batches (3.125% per batch)
+  flow_single_redundancy_pct: 15.63
+  flow_dual_redundancy_pct: 15.63
+
+  # c) Channel capacity / line rate on each path (Mbps)
+  path_a_capacity_mbps: 100.0
+  path_b_capacity_mbps: 100.0
+
+server:
+  http_port: 8088
+  m3016_http_port: 18088
+  ctrl_port_single: 19501
+  ctrl_port_dual: 19502
+  launch_vlc: true

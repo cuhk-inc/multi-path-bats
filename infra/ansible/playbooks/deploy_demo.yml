@@ -1,0 +1,136 @@
+---
+# One-click build & deployment playbook for the 3-Way Multi-Path BATS Live Video Demo.
+#
+# Runs on be0 from infra/ansible/:
+#   ansible-playbook playbooks/deploy_demo.yml
+#
+# Optional extra vars:
+#   -e setup_mesh=false          Skip re-applying 4x4 DSCP mesh routes
+#   -e persist_mesh=true         Persist DSCP mesh routes via systemd
+#   -e bats_dir=/path/to/bats    Override sibling core BATS codec source path
+#   -e demo_video_src=/path/to/demo_3way_1600k_60s.ts
+
+- name: Ensure 4x4 DSCP multipath mesh routing is configured
+  ansible.builtin.import_playbook: setup_mesh_dscp.yml
+  vars:
+    state: present
+    persist: "{{ persist_mesh | default(false) }}"
+  when: setup_mesh | default(true) | bool
+
+- name: Build live demo C binaries on control node (be0)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    repo_root: "{{ (playbook_dir ~ '/../../..') | realpath }}"
+    out_dir: "{{ repo_root }}/build"
+    bats_candidates:
+      - "{{ bats_dir | default('') }}"
+      - "{{ repo_root }}/../bats"
+      - "/home/nclab/bats_lab/bats_multipath_src/bats"
+      - "/home/nclab/projects/bats"
+  tasks:
+    - name: Locate core BATS codec directory
+      ansible.builtin.stat:
+        path: "{{ item }}/bats_codec.h"
+      loop: "{{ bats_candidates | select('truthy') | list }}"
+      register: bats_stats
+
+    - name: Pick first valid BATS_DIR
+      ansible.builtin.set_fact:
+        resolved_bats_dir: "{{ (bats_stats.results | selectattr('stat.exists') | map(attribute='item') | list | first) | default('') }}"
+
+    - name: Fail clearly if core BATS codec repo cannot be found
+      ansible.builtin.fail:
+        msg: "Could not locate core BATS codec (bats_codec.h). Pass -e bats_dir=/path/to/bats or clone cuhk-inc/bats next to multi-path-bats."
+      when: resolved_bats_dir == ''
+
+    - name: Compile bats_live_mp and raw_ts_hop
+      ansible.builtin.command:
+        cmd: "make -C {{ repo_root }} live BATS_DIR={{ resolved_bats_dir }} OUT_DIR={{ out_dir }}"
+      register: build_out
+      changed_when: "'Nothing to be done' not in build_out.stdout"
+
+    - name: Check optional local psi_k256.txt and video file
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ repo_root }}/src/psi_k256.txt"
+        - "{{ demo_video_src | default(repo_root ~ '/assets/demo_3way_1600k_60s.ts') }}"
+      register: local_assets
+
+    - name: Record local asset paths
+      ansible.builtin.set_fact:
+        local_psi_exists: "{{ local_assets.results[0].stat.exists }}"
+        local_psi_path: "{{ local_assets.results[0].item }}"
+        local_vid_exists: "{{ local_assets.results[1].stat.exists }}"
+        local_vid_path: "{{ local_assets.results[1].item }}"
+
+- name: Deploy binaries and verify runtime dependencies on all 12 demo VMs
+  hosts: m3001,m3002,m3003,m3004,m3005,m3008,m3009,m3012,m3013,m3014,m3015,m3016
+  gather_facts: false
+  vars:
+    repo_root: "{{ (playbook_dir ~ '/../../..') | realpath }}"
+    out_dir: "{{ repo_root }}/build"
+    remote_dir: "/home/nclab/bats_multipath"
+  tasks:
+    - name: Ensure remote demo directory exists
+      ansible.builtin.file:
+        path: "{{ remote_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Verify required system tools (tc, ethtool, python3)
+      ansible.builtin.shell: |
+        for tool in tc ethtool python3; do
+          command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 1; }
+        done
+      changed_when: false
+
+    - name: Stop running demo binaries before updating executables
+      ansible.builtin.shell: |
+        pkill -9 -x bats_live_mp 2>/dev/null || true
+        pkill -9 -x raw_ts_hop 2>/dev/null || true
+      changed_when: false
+
+    - name: Copy bats_live_mp and raw_ts_hop binaries to VM
+      ansible.builtin.copy:
+        src: "{{ out_dir }}/{{ item }}"
+        dest: "{{ remote_dir }}/{{ item }}"
+        mode: "0755"
+      loop:
+        - bats_live_mp
+        - raw_ts_hop
+
+    - name: Copy local psi_k256.txt if present in repo
+      ansible.builtin.copy:
+        src: "{{ hostvars['localhost'].local_psi_path }}"
+        dest: "{{ remote_dir }}/psi_k256.txt"
+        mode: "0644"
+      when: hostvars['localhost'].local_psi_exists | default(false)
+
+    - name: Copy demo MPEG-TS video to source/dest if present locally
+      ansible.builtin.copy:
+        src: "{{ hostvars['localhost'].local_vid_path }}"
+        dest: "{{ remote_dir }}/demo_3way_1600k_60s.ts"
+        mode: "0644"
+      when:
+        - inventory_hostname in ['m3001', 'm3016']
+        - hostvars['localhost'].local_vid_exists | default(false)
+
+    - name: Verify psi_k256.txt and demo video exist on source/dest
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ remote_dir }}/psi_k256.txt"
+        - "{{ remote_dir }}/demo_3way_1600k_60s.ts"
+      register: vm_assets
+      when: inventory_hostname in ['m3001', 'm3016']
+
+    - name: Warn if demo_3way_1600k_60s.ts or psi_k256.txt is missing on m3001/m3016
+      ansible.builtin.debug:
+        msg: "WARNING on {{ inventory_hostname }}: missing {{ item.item }} (provide -e demo_video_src=... or generate it)"
+      loop: "{{ vm_assets.results | default([]) }}"
+      when:
+        - inventory_hostname in ['m3001', 'm3016']
+        - not item.stat.exists

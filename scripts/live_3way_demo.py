@@ -4,20 +4,20 @@
    [2] SINGLE-PATH BATS (6-hop Path A, hop-by-hop bats_recode)
    [3] DUAL-PATH BATS   (6-hop Path A + Path B, hop-by-hop bats_recode)
 
-All three streams carry the EXACT SAME synchronized 640x360@25fps CBR H.264 MPEG-TS
-video simultaneously across the 12-VM 6-hop Proxmox mesh (m3001 -> m3016), subject
-to the EXACT SAME real-time tc netem per-hop packet loss.
-
-Playback options (both active simultaneously):
-  A) m3016 Desktop: 3 side-by-side VLC windows with on-screen labels (auto-launched + Desktop script)
-  B) Remote/Laptop: 3 HTTP MPEG-TS streams on http://10.173.248.48:8088/{raw,single,dual}.ts
-                    + 3-column live telemetry dashboard at http://10.173.248.48:8088/
+Features:
+  - Profile-based initialization (--profile configs/demo_default.yaml)
+  - Independent runtime control of:
+      a) Total channel error rate on Path A and Path B (distributed across 6 hops)
+      b) Sender redundancy per flow (Single-Path & Dual-Path via live UDP ctrl, zero restart)
+      c) Channel capacity / line rate on Path A and Path B (atomic HTB class change)
+  - Interactive Web UI with up/down buttons, sliders, and numeric readouts on be0:8088
+  - Seamless infinite video loop playback (hardened for long-running demos)
+  - Runs natively on be0 (direct LAN SSH, fast) OR remotely from a dev laptop via SSH.
 
 Usage:
-  python3 scripts/live_3way_demo.py start --loss-a 0 --loss-b 0
-  python3 scripts/live_3way_demo.py loss  --loss-a 3 --loss-b 0
-  python3 scripts/live_3way_demo.py loss  --loss-a 5 --loss-b 0
-  python3 scripts/live_3way_demo.py loss  --loss-a 5 --loss-b 5
+  python3 scripts/live_3way_demo.py start --profile configs/demo_default.yaml
+  python3 scripts/live_3way_demo.py set --error-a 26.5 --error-b 0 --redundancy-single 25 --cap-a 20
+  python3 scripts/live_3way_demo.py loss --loss-a 5 --loss-b 0
   python3 scripts/live_3way_demo.py status
   python3 scripts/live_3way_demo.py stop
 """
@@ -25,20 +25,25 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
+import os
+from pathlib import Path
+import socket
+import subprocess
 import sys
 import time
-from pathlib import Path
+import urllib.request
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
 sys.path.insert(0, str(HERE))
+import demo_config as cfg  # noqa: E402
+import demo_control as ctrl_mod  # noqa: E402
 import run_full_benchmark as bench  # noqa: E402
-import live_video_demo as single_demo  # noqa: E402
 
 BATS_BIN = "/home/nclab/bats_multipath/bats_live_mp"
 RAW_BIN = "/home/nclab/bats_multipath/raw_ts_hop"
-PSI_FILE = "/home/nclab/bats_multipath/psi_k256.txt"
-VID_FILE = "/home/nclab/bats_multipath/demo_3way_1600k_60s.ts"
 
 # Mesh UDP ports
 PORT_RAW = 19300
@@ -54,33 +59,186 @@ HTTP_UDP_RAW = 18200
 HTTP_UDP_SINGLE = 18201
 HTTP_UDP_DUAL = 18202
 
-M3016_HTTP_PORT = 18088
-DEFAULT_HTTP_PORT = 8088
-
-DEFAULT_K = 256
-DEFAULT_T = 376       # 2 x 188B MPEG-TS packets
-DEFAULT_BATCHES = 37  # y = 15.63% redundancy: smooth 0-2%, single hiccups 3-5%, dual (5%,0%) smooth, dual (5%,5%) hiccups
-DEFAULT_SEED = "0xb1d2"
-DEFAULT_RATE_KBPS = 1670
-DEFAULT_DELAY_MS = 480
-DEFAULT_FLUSH_MS = 4
-DEFAULT_CAP_MBPS = 300
-
-STATE_FILE = "/tmp/live3_state.json"
+STATE_FILE_M3016 = "/tmp/live3_state.json"
+STATE_FILE_BE0 = "/tmp/live3_ctrl_state.json"
 CSV_RAW = "/tmp/live3_raw.csv"
 CSV_SINGLE = "/tmp/live3_single.csv"
 CSV_DUAL = "/tmp/live3_dual.csv"
+DEFAULT_PROFILE_PATH = REPO / "configs" / "demo_default.yaml"
 
+SSH_KEY_DEFAULT = os.path.expanduser("~/.ssh/id_ed25519_bats")
+SSH_USER_DEFAULT = os.environ.get("BATS_SSH_USER", "nclab")
+
+
+def is_running_on_be0() -> bool:
+    """Detect whether this script is executing directly on be0."""
+    if os.environ.get("BATS_ON_BE0") == "1":
+        return True
+    if os.environ.get("BATS_ON_BE0") == "0":
+        return False
+    hn = socket.gethostname().split(".")[0].lower()
+    if hn == "be0":
+        return True
+    if os.path.exists(SSH_KEY_DEFAULT):
+        # Also verify we have the 10.10.10.101 management interface or be0 key
+        try:
+            out = subprocess.run(["ip", "-4", "addr"], text=True, capture_output=True, timeout=3).stdout
+            if "10.10.10.101" in out:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+ON_BE0 = is_running_on_be0()
+
+
+def exec_be0(script: str, check: bool = True, timeout: int = 120) -> subprocess.CompletedProcess[str]:
+    if ON_BE0:
+        proc = subprocess.run(["bash", "-lc", script], text=True, capture_output=True, timeout=timeout)
+        if check and proc.returncode != 0:
+            sys.stderr.write(f"FAIL on be0:\n{proc.stdout[-1500:]}{proc.stderr[-1500:]}\n")
+            raise SystemExit(proc.returncode or 1)
+        return proc
+    return bench.ssh_be0(script, check=check, timeout=timeout)
+
+
+def exec_node(node: str, script: str, check: bool = True, timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    if ON_BE0:
+        ip = bench.NODE_MGMT[node]
+        cmd = [
+            "ssh",
+            "-n",
+            "-i", SSH_KEY_DEFAULT,
+            "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=8",
+            "-o", "StrictHostKeyChecking=no",
+            "-o", "ControlMaster=auto",
+            "-o", "ControlPersist=180s",
+            "-o", "ControlPath=/tmp/live3-ctrl-ssh-%r@%h:%p",
+            f"{SSH_USER_DEFAULT}@{ip}",
+            script,
+        ]
+        proc = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
+        if check and proc.returncode != 0:
+            sys.stderr.write(f"FAIL on {node} ({ip}):\n{proc.stdout[-1500:]}{proc.stderr[-1500:]}\n")
+            raise SystemExit(proc.returncode or 1)
+        return proc
+    return bench.ssh_node(node, script, check=check, timeout=timeout)
+
+
+def parallel_exec(items: list, fn) -> dict:
+    out = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(12, len(items)))) as pool:
+        futs = {item: pool.submit(fn, item) for item in items}
+        for item, fut in futs.items():
+            out[item] = fut.result()
+    return out
+
+
+def wait_node_log(node: str, log_path: str, needle: str, timeout_s: float = 10.0) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        proc = exec_node(node, f"grep -F {needle!r} {log_path} 2>/dev/null || true", check=False, timeout=10)
+        if needle in proc.stdout:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def clear_all_tc(topology: dict | None = None) -> None:
+    topo = cfg.normalize_topology(topology) if topology else cfg.DEFAULT_NORMALIZED_TOPOLOGY
+    node_devs: dict[str, set[str]] = {}
+    for lk in topo["links"]:
+        node_devs.setdefault(lk["node"], set()).add(lk["dev"])
+
+    def clear_one(item: tuple[str, set[str]]) -> None:
+        node, devs = item
+        cmds = " ; ".join(f"sudo tc qdisc del dev {d} root 2>/dev/null || true" for d in sorted(devs))
+        exec_node(node, cmds, check=False, timeout=15)
+
+    parallel_exec(list(node_devs.items()), clear_one)
+
+
+def apply_tc_independent(
+    topology: dict,
+    link_capacity_mbps: dict[str, float],
+    link_loss_pct: dict[str, float],
+) -> None:
+    """Install HTB + netem on every forwarding (node, dev) in any X-node, Y-path, Z-link topology."""
+    topo = cfg.normalize_topology(topology)
+    max_cap = max([float(v) for v in link_capacity_mbps.values()] or [100.0])
+    def_rate = cfg.rate_mbps_to_tc(max_cap * 2.0)
+
+    # Group links by node -> dev
+    by_node_dev: dict[str, dict[str, list[dict]]] = {}
+    for lk in topo["links"]:
+        by_node_dev.setdefault(lk["node"], {}).setdefault(lk["dev"], []).append(lk)
+
+    def build_node_script(dev_map: dict[str, list[dict]]) -> str:
+        lines = ["set -euo pipefail"]
+        for dev, dev_links in dev_map.items():
+            lines.append(f"sudo ethtool -K {dev} tso off gso off >/dev/null 2>&1 || true")
+            lines.append(f"sudo tc qdisc del dev {dev} root 2>/dev/null || true")
+            if len(dev_links) == 1:
+                lk = dev_links[0]
+                lid = lk["id"]
+                minor = lk["classid"].split(":")[-1]
+                cap = float(link_capacity_mbps.get(lid, 100.0))
+                loss = float(link_loss_pct.get(lid, 0.0))
+                rate = cfg.rate_mbps_to_tc(cap)
+                burst = cfg.htb_burst_for_rate(cap)
+                lines.append(f"sudo tc qdisc add dev {dev} root handle 1: htb default {minor}")
+                lines.append(f"sudo tc class add dev {dev} parent 1: classid {lk['classid']} htb rate {rate} ceil {rate} burst {burst} cburst {burst}")
+                lines.append(f"sudo tc qdisc add dev {dev} parent {lk['classid']} handle {lk['handle']} netem loss {loss:g}% limit 10000")
+            else:
+                # Multi-egress node: create one HTB class + netem + TOS filter per outgoing link
+                used_minors = {int(lk["classid"].split(":")[-1]) for lk in dev_links if lk["classid"].split(":")[-1].isdigit()}
+                def_minor = 30
+                while def_minor in used_minors:
+                    def_minor += 10
+                lines.append(f"sudo tc qdisc add dev {dev} root handle 1: htb default {def_minor}")
+                for lk in dev_links:
+                    lid = lk["id"]
+                    cap = float(link_capacity_mbps.get(lid, 100.0))
+                    rate = cfg.rate_mbps_to_tc(cap)
+                    burst = cfg.htb_burst_for_rate(cap)
+                    lines.append(f"sudo tc class add dev {dev} parent 1: classid {lk['classid']} htb rate {rate} ceil {rate} burst {burst} cburst {burst}")
+                lines.append(f"sudo tc class add dev {dev} parent 1: classid 1:{def_minor} htb rate {def_rate} ceil {def_rate}")
+                for lk in dev_links:
+                    lid = lk["id"]
+                    loss = float(link_loss_pct.get(lid, 0.0))
+                    lines.append(f"sudo tc qdisc add dev {dev} parent {lk['classid']} handle {lk['handle']} netem loss {loss:g}% limit 10000")
+                for prio, lk in enumerate(dev_links, start=1):
+                    tos = lk.get("dscp_tos", "").strip()
+                    if tos:
+                        lines.append(f"sudo tc filter add dev {dev} protocol ip parent 1: prio {prio} u32 match ip tos {tos} 0xfc flowid {lk['classid']}")
+        return "\n".join(lines) + "\n"
+
+    nodes = list(by_node_dev.keys())
+
+    def apply_one(n: str) -> None:
+        exec_node(n, build_node_script(by_node_dev[n]), timeout=25)
+
+    if ON_BE0:
+        parallel_exec(nodes, apply_one)
+    else:
+        # Chunk into batches of 6 when off-be0 to prevent ProxyJump burst resets
+        for i in range(0, len(nodes), 6):
+            parallel_exec(nodes[i : i + 6], apply_one)
+
+
+# Lightweight m3016 HTTP MPEG-TS broadcaster + O(1)-tail CSV telemetry server
 HTTP_3WAY_SERVER = r'''#!/usr/bin/env python3
-"""3-Stream UDP MPEG-TS -> HTTP multi-client broadcaster + 3-way side-by-side live monitor."""
+"""3-Stream UDP MPEG-TS -> HTTP multi-client broadcaster + O(1) tail telemetry endpoint (runs on m3016)."""
 import csv
 import http.server
+import io
 import json
 import os
 import socket
 import socketserver
 import threading
-import time
 
 STREAMS = {
     "raw": int(os.environ.get("HTTP_UDP_RAW", "18200")),
@@ -144,43 +302,59 @@ def udp_worker(name: str, port: int):
                 clients[name].remove(c)
 
 
+def tail_csv_rows(path: str, max_rows: int = 20):
+    """Read only header + tail chunk of CSV so indefinite looping stays O(1)."""
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "rb") as f:
+            header = f.readline().decode("utf-8", errors="ignore").strip()
+            if not header:
+                return []
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            tail_bytes = 16384
+            start = max(len(header) + 1, size - tail_bytes)
+            f.seek(start)
+            chunk = f.read().decode("utf-8", errors="ignore")
+            lines = chunk.splitlines()
+            if start > len(header) + 1 and lines:
+                lines = lines[1:]  # drop partial first line
+            lines = [ln for ln in lines if ln.strip()][-max_rows:]
+            if not lines:
+                return []
+            buf = io.StringIO(header + "\n" + "\n".join(lines) + "\n")
+            return list(csv.DictReader(buf))
+    except Exception:
+        return []
+
+
 def read_bats_csv(path: str):
-    rows = []
-    if os.path.exists(path):
-        try:
-            with open(path) as f:
-                rows = list(csv.DictReader(f))
-        except Exception:
-            pass
-    rec = rows[-20:]
-    ok_all = sum(1 for r in rows if r.get("ok") == "1")
+    rec = tail_csv_rows(path, 20)
     ok_rec = sum(1 for r in rec if r.get("ok") == "1")
     pa = sum(int(r.get("pkts_a", 0) or 0) for r in rec)
     pb = sum(int(r.get("pkts_b", 0) or 0) for r in rec)
     lats = [int(r.get("decode_ms", -1)) for r in rec if r.get("ok") == "1" and int(r.get("decode_ms", -1)) >= 0]
+    last_gen = int(rec[-1]["gen"]) + 1 if rec else 0
+    last_batches = int(rec[-1].get("n_batches", 0) or 0) if rec else 0
     return {
-        "gens_total": len(rows),
-        "gens_ok": ok_all,
+        "gens_total": last_gen,
+        "gens_ok": ok_rec,
         "recent_pct": round(100.0 * ok_rec / len(rec), 1) if rec else 0.0,
         "pkts_a": pa,
         "pkts_b": pb,
+        "last_batches": last_batches,
         "avg_lat_ms": round(sum(lats) / len(lats), 1) if lats else 0.0,
         "recent": [{"id": int(r["gen"]), "ok": int(r["ok"])} for r in rec],
     }
 
 
 def read_raw_csv(path: str):
-    rows = []
-    if os.path.exists(path):
-        try:
-            with open(path) as f:
-                rows = list(csv.DictReader(f))
-        except Exception:
-            pass
-    rec = rows[-20:]
+    rec = tail_csv_rows(path, 20)
     avg_pct = round(sum(float(r.get("recv_pct", 0) or 0) for r in rec) / len(rec), 1) if rec else 0.0
+    last_win = int(rec[-1]["win"]) + 1 if rec else 0
     return {
-        "windows": len(rows),
+        "windows": last_win,
         "recent_pct": avg_pct,
         "recent": [{"id": int(r["win"]), "pct": float(r["recv_pct"])} for r in rec],
     }
@@ -200,96 +374,6 @@ def get_status():
         "dual": read_bats_csv(CSV_MAP["dual"]),
         "rx_mb": {k: round(v / (1024 * 1024), 2) for k, v in rx_bytes.items()},
     }
-
-
-HTML = """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>3-Way Live Comparison: Raw vs Single-Path vs Dual-Path BATS</title>
-<style>
-body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;max-width:1180px;margin:20px auto;padding:0 16px}
-.hdr{background:#1e293b;border-radius:12px;padding:16px 20px;margin-bottom:16px}
-.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.card{background:#1e293b;border-radius:12px;padding:16px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-.big{font-size:38px;font-weight:800;margin:8px 0}
-.bar{display:flex;gap:3px;height:24px;margin-top:10px}
-.cell{flex:1;border-radius:3px}
-.ok{background:#16a34a}.warn{background:#d97706}.drop{background:#dc2626}
-code{background:#0f172a;padding:3px 7px;border-radius:5px;color:#fbbf24;font-size:12px;word-break:break-all}
-.sub{color:#94a3b8;font-size:12.5px}
-</style></head><body>
-<div class="hdr">
-  <h2 style="margin:0 0 6px 0">3-Way Side-by-Side Live Video Monitor (m3001 &rarr; m3016, 6 Hops)</h2>
-  <div id="banner" style="font-size:15px;font-weight:700;color:#38bdf8">Loading...</div>
-</div>
-<div class="cols">
-  <div class="card">
-    <h3 style="margin:0;color:#f59e0b">1. RAW (<span id="rawmode">UDP</span>)</h3>
-    <div class="sub">Stream: <code id="u_raw"></code></div>
-    <div class="big" id="p_raw">-</div>
-    <div class="sub" id="m_raw">Packet Survival Rate (last 10s)</div>
-    <div class="bar" id="b_raw"></div>
-  </div>
-  <div class="card">
-    <h3 style="margin:0;color:#f87171">2. SINGLE-PATH BATS</h3>
-    <div class="sub">Stream: <code id="u_single"></code></div>
-    <div class="big" id="p_single">-</div>
-    <div class="sub" id="m_single">Decode Rate (last 20 gens)</div>
-    <div class="bar" id="b_single"></div>
-  </div>
-  <div class="card">
-    <h3 style="margin:0;color:#4ade80">3. DUAL-PATH BATS</h3>
-    <div class="sub">Stream: <code id="u_dual"></code></div>
-    <div class="big" id="p_dual">-</div>
-    <div class="sub" id="m_dual">Decode Rate (last 20 gens)</div>
-    <div class="bar" id="b_dual"></div>
-  </div>
-</div>
-<div class="hdr" style="margin-top:16px">
-  <b>Open 3 Side-by-Side VLC Players on Your Laptop:</b>
-  <div class="sub" style="margin-top:6px">Open 3 VLC instances (Media &rarr; Open Network Stream) using the 3 URLs above, or view the 3 auto-tiled VLC windows on <code>m3016</code> desktop.</div>
-</div>
-<script>
-const o = location.origin;
-document.getElementById('u_raw').textContent = o + '/raw.ts';
-document.getElementById('u_single').textContent = o + '/single.ts';
-document.getElementById('u_dual').textContent = o + '/dual.ts';
-function col(p){return p>=95?'#4ade80':(p>=60?'#fbbf24':'#f87171');}
-async function poll(){
-  try{
-    const d = await (await fetch('/status.json')).json();
-    const s = d.state || {};
-    document.getElementById('banner').textContent =
-      `Path A Loss: ${s.loss_a ?? '?'}%/hop | Path B Loss: ${s.loss_b ?? '?'}%/hop | K=${s.k||256}, N=${s.batches||37} (y=${s.redundancy_pct||'15.6'}%) | 1.67 Mbps 360p H.264`;
-    document.getElementById('rawmode').textContent = (s.raw_mode || 'udp').toUpperCase();
-
-    const pr = document.getElementById('p_raw');
-    pr.textContent = d.raw.recent_pct + '%';
-    pr.style.color = col(d.raw.recent_pct);
-    const br = document.getElementById('b_raw'); br.innerHTML = '';
-    for(const w of (d.raw.recent||[])){
-      const c = document.createElement('div');
-      c.className = 'cell ' + (w.pct >= 99 ? 'ok' : (w.pct >= 88 ? 'warn' : 'drop'));
-      c.title = `win=${w.id} survival=${w.pct}%`;
-      br.appendChild(c);
-    }
-
-    for(const k of ['single','dual']){
-      const el = document.getElementById('p_' + k);
-      el.textContent = d[k].recent_pct + '%';
-      el.style.color = col(d[k].recent_pct);
-      document.getElementById('m_' + k).textContent =
-        `Decode (last 20) | Pkts A/B: ${d[k].pkts_a}/${d[k].pkts_b} | Lat: ${d[k].avg_lat_ms}ms`;
-      const b = document.getElementById('b_' + k); b.innerHTML = '';
-      for(const g of (d[k].recent||[])){
-        const c = document.createElement('div');
-        c.className = 'cell ' + (g.ok ? 'ok' : 'drop');
-        c.title = `gen=${g.id} ok=${g.ok}`;
-        b.appendChild(c);
-      }
-    }
-  }catch(e){}
-}
-poll(); setInterval(poll, 500);
-</script></body></html>"""
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -318,22 +402,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             p.close()
 
     def do_GET(self):
-        if self.path == "/raw.ts": return self.serve_ts("raw")
-        if self.path == "/single.ts": return self.serve_ts("single")
-        if self.path == "/dual.ts": return self.serve_ts("dual")
-        if self.path == "/status.json":
-            body = json.dumps(get_status()).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-cache")
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        body = HTML.encode()
+        path = self.path.split("?", 1)[0]
+        if path == "/raw.ts": return self.serve_ts("raw")
+        if path == "/single.ts": return self.serve_ts("single")
+        if path == "/dual.ts": return self.serve_ts("dual")
+        body = json.dumps(get_status()).encode()
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(body)
 
@@ -350,21 +427,6 @@ if __name__ == "__main__":
 '''
 
 
-def safe_mutate_tc(loss_a: float | None, loss_b: float | None) -> None:
-    """Update Path A then Path B separately (max 6 parallel SSH jumps) to avoid sshd MaxStartups resets."""
-    if loss_a is not None:
-        cmd_a = f"sudo tc qdisc change dev enp6s19 parent 1:10 handle 10: netem loss {loss_a:g}% limit 10000"
-        bench.parallel_nodes(["m3001"] + bench.PATH_A_NAMES, lambda n: bench.ssh_node(n, cmd_a, timeout=20))
-    if loss_b is not None:
-        bench.ssh_node(
-            "m3001",
-            f"sudo tc qdisc change dev enp6s19 parent 1:20 handle 20: netem loss {loss_b:g}% limit 10000",
-            timeout=20,
-        )
-        cmd_b = f"sudo tc qdisc change dev enp6s19 parent 1:10 handle 10: netem loss {loss_b:g}% limit 10000"
-        bench.parallel_nodes(bench.PATH_B_NAMES, lambda n: bench.ssh_node(n, cmd_b, timeout=20))
-
-
 def stop_3way(clear_tc: bool = True, kill_vlc: bool = False) -> None:
     vlc_kill = "pkill -f '[u]dp://@127.0.0.1:1810' 2>/dev/null || true;" if kill_vlc else ""
     cmd = (
@@ -375,12 +437,22 @@ def stop_3way(clear_tc: bool = True, kill_vlc: bool = False) -> None:
         "fuser -k 18088/tcp 2>/dev/null || true; "
         f"{vlc_kill}"
     )
-    # Run in two groups of 6 to avoid ProxyJump burst resets
-    bench.parallel_nodes(bench.ALL_NODES[:6], lambda n: bench.ssh_node(n, cmd, check=False, timeout=15))
-    bench.parallel_nodes(bench.ALL_NODES[6:], lambda n: bench.ssh_node(n, cmd, check=False, timeout=15))
-    bench.ssh_be0("pkill -f 'ssh.*18088' 2>/dev/null || true", check=False, timeout=15)
+    if ON_BE0:
+        parallel_exec(bench.ALL_NODES, lambda n: exec_node(n, cmd, check=False, timeout=15))
+    else:
+        parallel_exec(bench.ALL_NODES[:6], lambda n: exec_node(n, cmd, check=False, timeout=15))
+        parallel_exec(bench.ALL_NODES[6:], lambda n: exec_node(n, cmd, check=False, timeout=15))
+
+    # Stop be0 Web Control Server & any legacy SSH tunnels
+    be0_stop = (
+        "[ -f /tmp/live3_ctrl.pid ] && kill -9 $(cat /tmp/live3_ctrl.pid) 2>/dev/null || true; "
+        "rm -f /tmp/live3_ctrl.pid; "
+        "pkill -f 'demo_control.py' 2>/dev/null || true; "
+        "pkill -f 'ssh.*18088' 2>/dev/null || true"
+    )
+    exec_be0(be0_stop, check=False, timeout=15)
     if clear_tc:
-        bench.clear_tc()
+        clear_all_tc()
 
 
 def setup_3way_vlc_on_m3016(raw_label: str, launch_vlc: bool) -> str:
@@ -419,122 +491,243 @@ Icon=vlc
 Terminal=false
 """
     setup_cmd = (
+        f"mkdir -p /home/nclab/Desktop\n"
         f"cat <<'EOF' > /home/nclab/Desktop/Watch_3Way_SideBySide_VLC.sh\n{launcher_sh}EOF\n"
         "chmod +x /home/nclab/Desktop/Watch_3Way_SideBySide_VLC.sh\n"
         f"cat <<'EOF' > /home/nclab/Desktop/Watch_3Way_SideBySide_VLC.desktop\n{desktop_entry}EOF\n"
         "chmod +x /home/nclab/Desktop/Watch_3Way_SideBySide_VLC.desktop\n"
     )
-    bench.ssh_node("m3016", setup_cmd, check=False, timeout=15)
+    exec_node("m3016", setup_cmd, check=False, timeout=15)
     if not launch_vlc:
         return "SKIPPED"
     check_gui = (
         "if pgrep -u nclab -f 'gnome-shell|xfce4-session|Xorg|Xwayland' >/dev/null 2>&1; then "
         "/home/nclab/Desktop/Watch_3Way_SideBySide_VLC.sh; else echo NO_ACTIVE_GUI; fi"
     )
-    return bench.ssh_node("m3016", check_gui, check=False, timeout=15).stdout.strip()
+    return exec_node("m3016", check_gui, check=False, timeout=15).stdout.strip()
+
+
+def _resolve_profile_with_overrides(args: argparse.Namespace) -> dict:
+    prof_path = args.profile
+    if prof_path is None and DEFAULT_PROFILE_PATH.exists():
+        prof_path = str(DEFAULT_PROFILE_PATH)
+    prof = cfg.load_profile(prof_path)
+
+    vid = prof["video"]
+    bats = prof["bats"]
+    rp = prof["runtime_params"]
+    srv = prof["server"]
+
+    if args.raw_mode is not None:
+        vid["raw_mode"] = args.raw_mode
+    if args.ts_file is not None:
+        vid["ts_file"] = args.ts_file
+    if args.rate_kbps is not None:
+        vid["rate_kbps"] = args.rate_kbps
+    if args.no_loop:
+        vid["loop"] = False
+    elif args.loop:
+        vid["loop"] = True
+
+    if args.k is not None:
+        bats["k"] = args.k
+    if args.t is not None:
+        bats["t"] = args.t
+    if args.delay_ms is not None:
+        bats["delay_ms"] = args.delay_ms
+    if args.psi is not None:
+        bats["psi_file"] = args.psi
+
+    hops = int(bats.get("hops_per_path", 6))
+    k = int(bats["k"])
+
+    # Channel error rate: --error-a/b (total %) take precedence, --loss-a/b (per-hop %) supported for compatibility
+    if args.error_a is not None:
+        rp["path_a_total_error_pct"] = args.error_a
+    elif args.loss_a is not None:
+        rp["path_a_total_error_pct"] = cfg.per_hop_to_total_error(args.loss_a, hops)
+
+    if args.error_b is not None:
+        rp["path_b_total_error_pct"] = args.error_b
+    elif args.loss_b is not None:
+        rp["path_b_total_error_pct"] = cfg.per_hop_to_total_error(args.loss_b, hops)
+
+    # Redundancy per flow
+    if args.batches is not None:
+        r_pct = cfg.batches_to_redundancy(args.batches, k)
+        rp["flow_single_redundancy_pct"] = r_pct
+        rp["flow_dual_redundancy_pct"] = r_pct
+    if args.redundancy_single is not None:
+        rp["flow_single_redundancy_pct"] = args.redundancy_single
+    if args.redundancy_dual is not None:
+        rp["flow_dual_redundancy_pct"] = args.redundancy_dual
+
+    # Capacity per path
+    if args.cap_mbps is not None:
+        rp["path_a_capacity_mbps"] = float(args.cap_mbps)
+        rp["path_b_capacity_mbps"] = float(args.cap_mbps)
+    if args.cap_a is not None:
+        rp["path_a_capacity_mbps"] = args.cap_a
+    if args.cap_b is not None:
+        rp["path_b_capacity_mbps"] = args.cap_b
+
+    if args.http_port is not None:
+        srv["http_port"] = args.http_port
+    if args.no_vlc:
+        srv["launch_vlc"] = False
+
+    return cfg.normalize_profile(prof)
+
+
+def launch_be0_control_server(state: dict, http_port: int) -> None:
+    """Start scripts/demo_control.py on be0:http_port with the initial state."""
+    state_json = json.dumps(state, indent=2)
+    if ON_BE0:
+        ctrl_script = str(HERE / "demo_control.py")
+        Path(STATE_FILE_BE0).write_text(state_json, encoding="utf-8")
+        cmd = (
+            f"nohup python3 {ctrl_script} --bind 0.0.0.0 --port {http_port} "
+            f"--state-file {STATE_FILE_BE0} >/tmp/live3_ctrl.log 2>&1 </dev/null & "
+            f"echo $! > /tmp/live3_ctrl.pid"
+        )
+        exec_be0(cmd, timeout=15)
+    else:
+        # Sync demo_config.py + demo_control.py to be0:/tmp/live3_ctrl/ and start there
+        cfg_src = (HERE / "demo_config.py").read_text(encoding="utf-8")
+        ctrl_src = (HERE / "demo_control.py").read_text(encoding="utf-8")
+        cmd = (
+            "mkdir -p /tmp/live3_ctrl\n"
+            f"cat <<'__CFG_EOF__' > /tmp/live3_ctrl/demo_config.py\n{cfg_src}\n__CFG_EOF__\n"
+            f"cat <<'__CTRL_EOF__' > /tmp/live3_ctrl/demo_control.py\n{ctrl_src}\n__CTRL_EOF__\n"
+            f"cat <<'__STATE_EOF__' > {STATE_FILE_BE0}\n{state_json}\n__STATE_EOF__\n"
+            f"nohup python3 /tmp/live3_ctrl/demo_control.py --bind 0.0.0.0 --port {http_port} "
+            f"--state-file {STATE_FILE_BE0} >/tmp/live3_ctrl.log 2>&1 </dev/null & "
+            f"echo $! > /tmp/live3_ctrl.pid\n"
+        )
+        exec_be0(cmd, timeout=25)
+
+    # Verify control server is up
+    deadline = time.monotonic() + 6.0
+    while time.monotonic() < deadline:
+        proc = exec_be0(f"curl -sf http://127.0.0.1:{http_port}/api/params >/dev/null && echo UP || true", check=False, timeout=8)
+        if "UP" in proc.stdout:
+            return
+        time.sleep(0.25)
+    raise RuntimeError("be0 demo_control.py failed to start (check /tmp/live3_ctrl.log on be0)")
 
 
 def cmd_start(args: argparse.Namespace) -> None:
-    red_pct = round(((8.0 * args.batches) / float(args.k) - 1.0) * 100.0, 2)
-    raw_label = "RAW UDP (No BATS)" if args.raw_mode == "udp" else "RAW SOURCE (Ref)"
+    prof = _resolve_profile_with_overrides(args)
+    vid = prof["video"]
+    bats = prof["bats"]
+    rp = prof["runtime_params"]
+    srv = prof["server"]
+
+    k = int(bats["k"])
+    t_sz = int(bats["t"])
+    seed = str(bats["seed"])
+    psi_file = str(bats["psi_file"])
+    delay_ms = int(bats["delay_ms"])
+    flush_ms = int(bats["flush_ms"])
+    rate_kbps = int(vid["rate_kbps"])
+    vid_file = str(vid["ts_file"])
+    raw_mode = str(vid["raw_mode"])
+    loop_flag = "--loop" if vid.get("loop", True) else ""
+
+    http_port = int(srv["http_port"])
+    m3016_http_port = int(srv["m3016_http_port"])
+    ctrl_port_single = int(srv["ctrl_port_single"])
+    ctrl_port_dual = int(srv["ctrl_port_dual"])
+    launch_vlc = bool(srv.get("launch_vlc", True))
+
+    raw_label = "RAW UDP (No BATS)" if raw_mode == "udp" else "RAW SOURCE (Ref)"
     print(
-        f"[3way-demo] Starting 3-WAY SYNCHRONIZED LIVE VIDEO: "
-        f"Path A={args.loss_a:g}%/hop, Path B={args.loss_b:g}%/hop | "
-        f"raw_mode={args.raw_mode} | K={args.k}, T={args.t}, N={args.batches} (y={red_pct:.2f}%)",
+        f"[3way-demo] Profile: {prof.get('profile_name', 'Default')} (on_be0={ON_BE0})\n"
+        f"[3way-demo] Channel Error: Path A={rp['path_a_total_error_pct']:g}% total ({rp['path_a_hop_loss_pct']:.2f}%/hop) | "
+        f"Path B={rp['path_b_total_error_pct']:g}% total ({rp['path_b_hop_loss_pct']:.2f}%/hop)\n"
+        f"[3way-demo] Redundancy:    Single={rp['flow_single_actual_redundancy_pct']:g}% (N={rp['batches_single']}) | "
+        f"Dual={rp['flow_dual_actual_redundancy_pct']:g}% (N={rp['batches_dual']})\n"
+        f"[3way-demo] Capacity:      Path A={rp['path_a_capacity_mbps']:g} Mbps | Path B={rp['path_b_capacity_mbps']:g} Mbps | "
+        f"Loop={'ON' if loop_flag else 'OFF'}",
         flush=True,
     )
 
     stop_3way(clear_tc=False, kill_vlc=False)
-    single_demo.apply_tc_dual(args.cap_mbps, args.loss_a, args.loss_b)
+    apply_tc_independent(
+        prof["topology"],
+        rp["link_capacity_mbps"],
+        rp["link_loss_pct"],
+    )
 
-    state = {
-        "raw_mode": args.raw_mode,
-        "loss_a": args.loss_a,
-        "loss_b": args.loss_b,
-        "k": args.k,
-        "t": args.t,
-        "batches": args.batches,
-        "redundancy_pct": red_pct,
-        "rate_kbps": args.rate_kbps,
-        "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-    }
+    state_be0 = ctrl_mod.default_state_from_profile(prof)
 
     # 1) Start HTTP broadcaster + 3 destinations on m3016
     m3016_cmd = (
         f"cat <<'EOF' > /tmp/live3_http_server.py\n{HTTP_3WAY_SERVER}\nEOF\n"
-        f"cat <<'EOF' > {STATE_FILE}\n{json.dumps(state)}\nEOF\n"
+        f"cat <<'EOF' > {STATE_FILE_M3016}\n{json.dumps(state_be0)}\nEOF\n"
         f"rm -f {CSV_RAW} {CSV_SINGLE} {CSV_DUAL} /tmp/live3_*.log\n"
         f"nohup env HTTP_UDP_RAW={HTTP_UDP_RAW} HTTP_UDP_SINGLE={HTTP_UDP_SINGLE} "
-        f"HTTP_UDP_DUAL={HTTP_UDP_DUAL} M3016_HTTP_PORT={M3016_HTTP_PORT} "
+        f"HTTP_UDP_DUAL={HTTP_UDP_DUAL} M3016_HTTP_PORT={m3016_http_port} "
         f"python3 /tmp/live3_http_server.py >/tmp/live3_http.log 2>&1 </dev/null & echo $! > /tmp/live3_http.pid\n"
         f"nohup {RAW_BIN} --role dest --bind 0.0.0.0 --listen {PORT_RAW} "
-        f"--delay-ms {args.delay_ms} --udp-out 127.0.0.1:{VLC_PORT_RAW} "
+        f"--delay-ms {delay_ms} --udp-out 127.0.0.1:{VLC_PORT_RAW} "
         f"--udp-out2 127.0.0.1:{HTTP_UDP_RAW} --stats-csv {CSV_RAW} >/tmp/live3_dest_raw.log 2>&1 &\n"
         f"nohup {BATS_BIN} --role dest --bind 0.0.0.0 --listen {PORT_SINGLE} --paths 1 "
-        f"--delay-ms {args.delay_ms} --coalesce-ms 8 --k {args.k} --t {args.t} "
-        f"--seed {DEFAULT_SEED} --psi {PSI_FILE} --rate-kbps {args.rate_kbps} "
+        f"--delay-ms {delay_ms} --coalesce-ms 8 --k {k} --t {t_sz} "
+        f"--seed {seed} --psi {psi_file} --rate-kbps {rate_kbps} "
         f"--udp-out 127.0.0.1:{VLC_PORT_SINGLE} --udp-out2 127.0.0.1:{HTTP_UDP_SINGLE} "
         f"--stats-csv {CSV_SINGLE} --quiet >/tmp/live3_dest_single.log 2>&1 &\n"
         f"nohup {BATS_BIN} --role dest --bind 0.0.0.0 --listen {PORT_DUAL} --paths 2 "
-        f"--delay-ms {args.delay_ms} --coalesce-ms 8 --k {args.k} --t {args.t} "
-        f"--seed {DEFAULT_SEED} --psi {PSI_FILE} --rate-kbps {args.rate_kbps} "
+        f"--delay-ms {delay_ms} --coalesce-ms 8 --k {k} --t {t_sz} "
+        f"--seed {seed} --psi {psi_file} --rate-kbps {rate_kbps} "
         f"--udp-out 127.0.0.1:{VLC_PORT_DUAL} --udp-out2 127.0.0.1:{HTTP_UDP_DUAL} "
         f"--stats-csv {CSV_DUAL} --quiet >/tmp/live3_dest_dual.log 2>&1 &\n"
     )
-    bench.ssh_node("m3016", m3016_cmd, timeout=20)
+    exec_node("m3016", m3016_cmd, timeout=20)
     for logf in ("/tmp/live3_dest_raw.log", "/tmp/live3_dest_single.log", "/tmp/live3_dest_dual.log"):
-        if not bench.wait_log("m3016", logf, "listening"):
+        if not wait_node_log("m3016", logf, "listening"):
             raise RuntimeError(f"m3016 dest failed: {logf}")
 
-    # Forward be0:8088 -> m3016:18088
-    bench.ssh_be0(
-        f"nohup ssh -i ~/.ssh/id_ed25519_bats -o StrictHostKeyChecking=no -N "
-        f"-L 0.0.0.0:{args.http_port}:127.0.0.1:{M3016_HTTP_PORT} nclab@10.10.10.186 "
-        f">/tmp/live3_tunnel.log 2>&1 &",
-        check=False,
-        timeout=15,
-    )
-
-    # 2) Start relays on Path A (raw_ts_hop + single bats + dual bats) then Path B (dual bats)
+    # 2) Start relays on Path A and Path B
     def start_path_a(spec: tuple[str, int, str, str, int]) -> None:
         node, _pid, rx_ip, next_ip, rseed = spec
         raw_part = (
             f"nohup {RAW_BIN} --role relay --bind {rx_ip} --listen {PORT_RAW} "
             f"--to {next_ip}:{PORT_RAW} --tos 0x28 >/tmp/live3_relay_raw.log 2>&1 &\n"
-            if args.raw_mode == "udp"
+            if raw_mode == "udp"
             else ""
         )
         cmd = (
             "rm -f /tmp/live3_relay_*.log\n"
             f"{raw_part}"
             f"nohup {BATS_BIN} --role relay --bind {rx_ip} --listen {PORT_SINGLE} "
-            f"--to {next_ip}:{PORT_SINGLE} --tos 0x28 --flush-ms {DEFAULT_FLUSH_MS} "
+            f"--to {next_ip}:{PORT_SINGLE} --tos 0x28 --flush-ms {flush_ms} "
             f"--recode-seed {rseed} --quiet >/tmp/live3_relay_single.log 2>&1 &\n"
             f"nohup {BATS_BIN} --role relay --bind {rx_ip} --listen {PORT_DUAL} "
-            f"--to {next_ip}:{PORT_DUAL} --tos 0x28 --flush-ms {DEFAULT_FLUSH_MS} "
+            f"--to {next_ip}:{PORT_DUAL} --tos 0x28 --flush-ms {flush_ms} "
             f"--recode-seed {rseed + 1000} --quiet >/tmp/live3_relay_dual.log 2>&1 &\n"
         )
-        bench.ssh_node(node, cmd, timeout=20)
-        bench.wait_log(node, "/tmp/live3_relay_dual.log", "listening")
+        exec_node(node, cmd, timeout=20)
+        wait_node_log(node, "/tmp/live3_relay_dual.log", "listening")
 
     def start_path_b(spec: tuple[str, int, str, str, int]) -> None:
         node, _pid, rx_ip, next_ip, rseed = spec
         cmd = (
             "rm -f /tmp/live3_relay_*.log\n"
             f"nohup {BATS_BIN} --role relay --bind {rx_ip} --listen {PORT_DUAL} "
-            f"--to {next_ip}:{PORT_DUAL} --tos 0x30 --flush-ms {DEFAULT_FLUSH_MS} "
+            f"--to {next_ip}:{PORT_DUAL} --tos 0x30 --flush-ms {flush_ms} "
             f"--recode-seed {rseed + 1000} --quiet >/tmp/live3_relay_dual.log 2>&1 &\n"
         )
-        bench.ssh_node(node, cmd, timeout=20)
-        bench.wait_log(node, "/tmp/live3_relay_dual.log", "listening")
+        exec_node(node, cmd, timeout=20)
+        wait_node_log(node, "/tmp/live3_relay_dual.log", "listening")
 
-    bench.parallel_nodes(bench.PATH_A_RELAYS, start_path_a)
-    bench.parallel_nodes(bench.PATH_B_RELAYS, start_path_b)
+    parallel_exec(bench.PATH_A_RELAYS, start_path_a)
+    parallel_exec(bench.PATH_B_RELAYS, start_path_b)
 
-    # 3) Launch all 3 sources simultaneously for tight frame synchronization!
-    if args.raw_mode == "udp":
+    # 3) Launch all 3 sources simultaneously with per-flow batches + live UDP control ports!
+    if raw_mode == "udp":
         raw_src_cmd = (
-            f"nohup {RAW_BIN} --role source --ts-file {VID_FILE} --rate-kbps {args.rate_kbps} --loop "
+            f"nohup {RAW_BIN} --role source --ts-file {vid_file} --rate-kbps {rate_kbps} {loop_flag} "
             f"--tx-bind 10.1.1.1 --to 10.1.1.3:{PORT_RAW} --tos 0x28 >/tmp/live3_src_raw.log 2>&1 &\n"
         )
     else:
@@ -543,87 +736,159 @@ def cmd_start(args: argparse.Namespace) -> None:
     m3001_cmd = (
         "rm -f /tmp/live3_src_*.log\n"
         f"{raw_src_cmd}"
-        f"nohup {BATS_BIN} --role source --ts-file {VID_FILE} --rate-kbps {args.rate_kbps} --loop "
-        f"--k {args.k} --t {args.t} --batches {args.batches} --seed {DEFAULT_SEED} --psi {PSI_FILE} "
+        f"nohup {BATS_BIN} --role source --ts-file {vid_file} --rate-kbps {rate_kbps} {loop_flag} "
+        f"--k {k} --t {t_sz} --batches {rp['batches_single']} --seed {seed} --psi {psi_file} "
+        f"--ctrl-bind 0.0.0.0 --ctrl-port {ctrl_port_single} "
         f"--tx-bind 10.1.1.1 --to 10.1.1.3:{PORT_SINGLE} --tos 0x28 --quiet >/tmp/live3_src_single.log 2>&1 &\n"
-        f"nohup {BATS_BIN} --role source --ts-file {VID_FILE} --rate-kbps {args.rate_kbps} --loop "
-        f"--k {args.k} --t {args.t} --batches {args.batches} --seed {DEFAULT_SEED} --psi {PSI_FILE} "
+        f"nohup {BATS_BIN} --role source --ts-file {vid_file} --rate-kbps {rate_kbps} {loop_flag} "
+        f"--k {k} --t {t_sz} --batches {rp['batches_dual']} --seed {seed} --psi {psi_file} "
+        f"--ctrl-bind 0.0.0.0 --ctrl-port {ctrl_port_dual} "
         f"--tx-bind 10.1.1.1 --to 10.1.1.3:{PORT_DUAL} --tos 0x28 --to2 10.1.1.2:{PORT_DUAL} --tos2 0x30 "
         f"--quiet >/tmp/live3_src_dual.log 2>&1 &\n"
     )
-    if args.raw_mode == "ref":
-        # Start lossless reference on m3016 loopback at the same instant
-        bench.ssh_node(
+    if raw_mode == "ref":
+        exec_node(
             "m3016",
-            f"nohup {RAW_BIN} --role source --ts-file {VID_FILE} --rate-kbps {args.rate_kbps} --loop "
+            f"nohup {RAW_BIN} --role source --ts-file {vid_file} --rate-kbps {rate_kbps} {loop_flag} "
             f"--to 127.0.0.1:{PORT_RAW} >/tmp/live3_src_raw.log 2>&1 &",
             timeout=15,
         )
-    bench.ssh_node("m3001", m3001_cmd, timeout=20)
+    exec_node("m3001", m3001_cmd, timeout=20)
 
-    vlc_res = setup_3way_vlc_on_m3016(raw_label, not args.no_vlc)
+    # 4) Start unified Web Control & Dashboard Server on be0
+    launch_be0_control_server(state_be0, http_port)
 
-    print("\n================ 3-WAY SIDE-BY-SIDE LIVE VIDEO ACTIVE ================")
-    print(f"  Per-Hop Loss:   Path A = {args.loss_a:g}%/hop | Path B = {args.loss_b:g}%/hop")
-    print(f"  BATS Config:    K={args.k}, T={args.t}B, N={args.batches} (y={red_pct:.2f}%), 640x360@25fps 1.67Mbps")
-    print(f"  m3016 3x VLC:   {vlc_res}  (Desktop script: Watch_3Way_SideBySide_VLC.sh)")
-    print(f"    1) {raw_label:<18}: udp://@127.0.0.1:{VLC_PORT_RAW}  |  http://10.173.248.48:{args.http_port}/raw.ts")
-    print(f"    2) SINGLE-PATH BATS  : udp://@127.0.0.1:{VLC_PORT_SINGLE}  |  http://10.173.248.48:{args.http_port}/single.ts")
-    print(f"    3) DUAL-PATH BATS    : udp://@127.0.0.1:{VLC_PORT_DUAL}  |  http://10.173.248.48:{args.http_port}/dual.ts")
-    print(f"  Live 3-Way Dashboard:  http://10.173.248.48:{args.http_port}/")
-    print("  Atomic live loss switch (zero restart):")
-    print("    python3 scripts/live_3way_demo.py loss --loss-a 3 --loss-b 0")
-    print("    python3 scripts/live_3way_demo.py loss --loss-a 5 --loss-b 0")
-    print("    python3 scripts/live_3way_demo.py loss --loss-a 5 --loss-b 5")
-    print("======================================================================\n")
+    vlc_res = setup_3way_vlc_on_m3016(raw_label, launch_vlc)
+
+    print("\n================ 3-WAY LIVE VIDEO DEMO & CONTROL ACTIVE ================")
+    print(f"  Profile:        {prof.get('profile_name', 'Default')}")
+    print(f"  Total Error:    Path A = {rp['path_a_total_error_pct']:g}% ({rp['path_a_hop_loss_pct']:.2f}%/hop) | Path B = {rp['path_b_total_error_pct']:g}% ({rp['path_b_hop_loss_pct']:.2f}%/hop)")
+    print(f"  Redundancy:     Single = {rp['flow_single_actual_redundancy_pct']:g}% (N={rp['batches_single']}) | Dual = {rp['flow_dual_actual_redundancy_pct']:g}% (N={rp['batches_dual']})")
+    print(f"  Line Rate:      Path A = {rp['path_a_capacity_mbps']:g} Mbps | Path B = {rp['path_b_capacity_mbps']:g} Mbps")
+    print(f"  Video Loop:     {'ENABLED' if loop_flag else 'DISABLED'} ({rate_kbps} kbps, K={k}, T={t_sz}B)")
+    print(f"  m3016 3x VLC:   {vlc_res}")
+    print(f"  Interactive Dashboard & Controls:  http://10.173.248.48:{http_port}/")
+    print(f"    1) {raw_label:<18}: http://10.173.248.48:{http_port}/raw.ts")
+    print(f"    2) SINGLE-PATH BATS  : http://10.173.248.48:{http_port}/single.ts")
+    print(f"    3) DUAL-PATH BATS    : http://10.173.248.48:{http_port}/dual.ts")
+    print("========================================================================\n")
+
+
+def _post_be0_api(http_port: int, path: str, payload: dict) -> dict:
+    body = json.dumps(payload)
+    if ON_BE0:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{http_port}{path}",
+            data=body.encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    proc = exec_be0(
+        f"curl -sf -X POST -H 'Content-Type: application/json' -d {body!r} "
+        f"http://127.0.0.1:{http_port}{path}",
+        timeout=25,
+    )
+    return json.loads(proc.stdout)
+
+
+def cmd_set(args: argparse.Namespace) -> None:
+    payload: dict = {}
+    if args.error_a is not None:
+        payload["path_a_total_error_pct"] = args.error_a
+    if args.error_b is not None:
+        payload["path_b_total_error_pct"] = args.error_b
+    if args.redundancy_single is not None:
+        payload["flow_single_redundancy_pct"] = args.redundancy_single
+    if args.redundancy_dual is not None:
+        payload["flow_dual_redundancy_pct"] = args.redundancy_dual
+    if args.cap_a is not None:
+        payload["path_a_capacity_mbps"] = args.cap_a
+    if args.cap_b is not None:
+        payload["path_b_capacity_mbps"] = args.cap_b
+    if args.loss is not None:
+        target = args.link or "ALL"
+        payload.setdefault("link_loss_pct", {})[target] = args.loss
+    if args.cap is not None:
+        target = args.link or "ALL"
+        payload.setdefault("link_capacity_mbps", {})[target] = args.cap
+    if not payload:
+        raise SystemExit(
+            "Specify at least one parameter (--link A1..B6|ALL --loss/--cap, "
+            "--error-a/b, --redundancy-single/dual, --cap-a/b)"
+        )
+    res = _post_be0_api(args.http_port, "/api/params", payload)
+    print(json.dumps(res, indent=2))
 
 
 def cmd_loss(args: argparse.Namespace) -> None:
+    """Backward-compatible per-hop loss mutation helper."""
     if args.loss_a is None and args.loss_b is None:
-        raise SystemExit("Specify --loss-a and/or --loss-b")
-    safe_mutate_tc(args.loss_a, args.loss_b)
-    la_py = "None" if args.loss_a is None else str(args.loss_a)
-    lb_py = "None" if args.loss_b is None else str(args.loss_b)
-    upd = (
-        f"python3 - <<'PY'\n"
-        f"import json, os\n"
-        f"p = {STATE_FILE!r}\n"
-        f"st = json.load(open(p)) if os.path.exists(p) else {{}}\n"
-        f"la, lb = {la_py}, {lb_py}\n"
-        f"if la is not None: st['loss_a'] = la\n"
-        f"if lb is not None: st['loss_b'] = lb\n"
-        f"json.dump(st, open(p, 'w'))\n"
-        f"print(st)\n"
-        f"PY"
-    )
-    out = bench.ssh_node("m3016", upd, check=False, timeout=15).stdout.strip()
-    print(f"[3way-demo] atomic live loss updated: {out}")
+        raise SystemExit("Specify --loss-a and/or --loss-b (per-hop %)")
+    payload = {}
+    if args.loss_a is not None:
+        payload["path_a_total_error_pct"] = cfg.per_hop_to_total_error(args.loss_a, 6)
+    if args.loss_b is not None:
+        payload["path_b_total_error_pct"] = cfg.per_hop_to_total_error(args.loss_b, 6)
+    res = _post_be0_api(args.http_port, "/api/params", payload)
+    print(f"[3way-demo] atomic live loss updated ({res.get('apply_ms', '?')} ms): {res.get('current', {})}")
 
 
-def cmd_status(_args: argparse.Namespace) -> None:
-    out = bench.ssh_node(
-        "m3016",
-        f"curl -s http://127.0.0.1:{M3016_HTTP_PORT}/status.json || echo '{{}}'",
-        check=False,
-        timeout=15,
-    ).stdout.strip()
-    try:
-        d = json.loads(out)
-    except Exception:
+def cmd_status(args: argparse.Namespace) -> None:
+    if ON_BE0:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{args.http_port}/status.json", timeout=5) as resp:
+                d = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            print("3-way demo does not appear to be running on be0.")
+            return
+    else:
+        out = exec_be0(f"curl -sf http://127.0.0.1:{args.http_port}/status.json || echo '{{}}'", check=False, timeout=12).stdout.strip()
+        try:
+            d = json.loads(out)
+        except Exception:
+            print("3-way demo does not appear to be running.")
+            return
+    if not d or "state" not in d:
         print("3-way demo does not appear to be running.")
         return
-    st = d.get("state", {})
+    st = d["state"]
+    cur = st.get("current", {})
+    vid = st.get("video", {})
+    topo = d.get("topology") or st.get("topology") or cfg.DEFAULT_NORMALIZED_TOPOLOGY
+    loss_map = cur.get("link_loss_pct", {})
+    cap_map = cur.get("link_capacity_mbps", {})
+    summaries = cur.get("path_summaries") or {}
+    path_lines = ""
+    for p in topo.get("paths", []):
+        pid = p["id"]
+        lids = p.get("link_ids", [])
+        ps = summaries.get(pid, {})
+        tot_err = ps.get("total_error_pct", cfg.links_total_error_pct(loss_map, lids))
+        min_cap = ps.get("min_capacity_mbps", cfg.links_bottleneck_capacity_mbps(cap_map, lids))
+        l_str = " ".join(f"{lid}={loss_map.get(lid, 0):g}%" for lid in lids)
+        c_str = " ".join(f"{lid}={cap_map.get(lid, 100):g}M" for lid in lids)
+        path_lines += (
+            f"  Path {pid} (E2E={tot_err:g}%, MinCap={min_cap:g}M):\n"
+            f"    Loss: [{l_str}]\n"
+            f"    Cap:  [{c_str}]\n"
+        )
     print(
-        f"Loss A={st.get('loss_a','?')}%/hop, B={st.get('loss_b','?')}%/hop | N={st.get('batches','?')} (y={st.get('redundancy_pct','?')}%)\n"
-        f"  1) RAW ({st.get('raw_mode','?')}):    survival={d['raw']['recent_pct']:.1f}% | rx={d['rx_mb']['raw']:.2f}MB\n"
-        f"  2) SINGLE-PATH:  decode={d['single']['recent_pct']:.1f}% ({d['single']['gens_ok']}/{d['single']['gens_total']}) | Pkts A/B={d['single']['pkts_a']}/{d['single']['pkts_b']} | lat={d['single']['avg_lat_ms']:.1f}ms\n"
-        f"  3) DUAL-PATH:    decode={d['dual']['recent_pct']:.1f}% ({d['dual']['gens_ok']}/{d['dual']['gens_total']}) | Pkts A/B={d['dual']['pkts_a']}/{d['dual']['pkts_b']} | lat={d['dual']['avg_lat_ms']:.1f}ms"
+        f"Profile: {st.get('profile_name', '?')} | Topology: {topo.get('node_count','?')}N/{topo.get('path_count','?')}P/{topo.get('link_count','?')}L | "
+        f"Loop: {'ON' if vid.get('loop', True) else 'OFF'}\n"
+        f"{path_lines}"
+        f"  Sender Redundancy:     Single={cur.get('flow_single_actual_redundancy_pct','?')}% (N={cur.get('batches_single','?')}) | "
+        f"Dual={cur.get('flow_dual_actual_redundancy_pct','?')}% (N={cur.get('batches_dual','?')})\n"
+        f"  1) RAW ({vid.get('raw_mode','?')}):    survival={d['raw'].get('recent_pct',0):.1f}% | rx={d['rx_mb'].get('raw',0):.2f}MB\n"
+        f"  2) SINGLE-PATH:  decode={d['single'].get('recent_pct',0):.1f}% | Pkts A/B={d['single'].get('pkts_a',0)}/{d['single'].get('pkts_b',0)} | lat={d['single'].get('avg_lat_ms',0):.1f}ms\n"
+        f"  3) DUAL-PATH:    decode={d['dual'].get('recent_pct',0):.1f}% | Pkts A/B={d['dual'].get('pkts_a',0)}/{d['dual'].get('pkts_b',0)} | lat={d['dual'].get('avg_lat_ms',0):.1f}ms"
     )
 
 
-def cmd_stop(args: argparse.Namespace) -> None:
+def cmd_stop(_args: argparse.Namespace) -> None:
     stop_3way(clear_tc=True, kill_vlc=True)
-    print("[3way-demo] stopped all 3-way streams, closed demo VLCs, and cleared tc rules on all 12 VMs.")
+    print("[3way-demo] stopped all 3-way streams, web control server, demo VLCs, and cleared tc rules on all 12 VMs.")
 
 
 def main() -> None:
@@ -631,28 +896,54 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     ps = sub.add_parser("start", help="Start synchronized Raw + Single-Path + Dual-Path live streams")
-    ps.add_argument("--raw-mode", choices=["udp", "ref"], default="udp", help="udp=6-hop raw UDP no-BATS, ref=lossless source reference")
-    ps.add_argument("--loss-a", type=float, default=0.0)
-    ps.add_argument("--loss-b", type=float, default=0.0)
-    ps.add_argument("--k", type=int, default=DEFAULT_K)
-    ps.add_argument("--t", type=int, default=DEFAULT_T)
-    ps.add_argument("--batches", type=int, default=DEFAULT_BATCHES)
-    ps.add_argument("--rate-kbps", type=int, default=DEFAULT_RATE_KBPS)
-    ps.add_argument("--delay-ms", type=int, default=DEFAULT_DELAY_MS)
-    ps.add_argument("--cap-mbps", type=int, default=DEFAULT_CAP_MBPS)
-    ps.add_argument("--http-port", type=int, default=DEFAULT_HTTP_PORT)
+    ps.add_argument("--profile", default=None, help="YAML/JSON profile path (default: configs/demo_default.yaml)")
+    ps.add_argument("--raw-mode", choices=["udp", "ref"], default=None)
+    ps.add_argument("--ts-file", default=None)
+    ps.add_argument("--error-a", type=float, default=None, help="Path A total end-to-end channel error rate (%%)")
+    ps.add_argument("--error-b", type=float, default=None, help="Path B total end-to-end channel error rate (%%)")
+    ps.add_argument("--loss-a", type=float, default=None, help="Legacy per-hop Path A loss (%%)")
+    ps.add_argument("--loss-b", type=float, default=None, help="Legacy per-hop Path B loss (%%)")
+    ps.add_argument("--redundancy-single", type=float, default=None, help="Single-Path flow sender redundancy (%%)")
+    ps.add_argument("--redundancy-dual", type=float, default=None, help="Dual-Path flow sender redundancy (%%)")
+    ps.add_argument("--batches", type=int, default=None, help="Legacy batch count N for both flows")
+    ps.add_argument("--cap-a", type=float, default=None, help="Path A channel capacity / line rate (Mbps)")
+    ps.add_argument("--cap-b", type=float, default=None, help="Path B channel capacity / line rate (Mbps)")
+    ps.add_argument("--cap-mbps", type=float, default=None, help="Legacy shared channel capacity (Mbps)")
+    ps.add_argument("--k", type=int, default=None)
+    ps.add_argument("--t", type=int, default=None)
+    ps.add_argument("--rate-kbps", type=int, default=None)
+    ps.add_argument("--delay-ms", type=int, default=None)
+    ps.add_argument("--psi", default=None)
+    ps.add_argument("--http-port", type=int, default=None)
+    ps.add_argument("--loop", action="store_true", help="Force video loop enabled")
+    ps.add_argument("--no-loop", action="store_true", help="Disable video loop")
     ps.add_argument("--no-vlc", action="store_true")
     ps.set_defaults(func=cmd_start)
 
-    pl = sub.add_parser("loss", help="Atomically change per-hop loss without restarting playback")
+    pset = sub.add_parser("set", help="Atomically update runtime parameters without restarting playback")
+    pset.add_argument("--link", default=None, help="Target link ID (A1..A6, B1..B6, ALL, PATH_A, PATH_B)")
+    pset.add_argument("--loss", type=float, default=None, help="Per-link noise/loss rate (%%) for --link (default ALL)")
+    pset.add_argument("--cap", type=float, default=None, help="Per-link capacity (Mbps) for --link (default ALL)")
+    pset.add_argument("--error-a", type=float, default=None, help="Path A total error rate (%%)")
+    pset.add_argument("--error-b", type=float, default=None, help="Path B total error rate (%%)")
+    pset.add_argument("--redundancy-single", type=float, default=None, help="Single-Path redundancy (%%)")
+    pset.add_argument("--redundancy-dual", type=float, default=None, help="Dual-Path redundancy (%%)")
+    pset.add_argument("--cap-a", type=float, default=None, help="Path A capacity (Mbps)")
+    pset.add_argument("--cap-b", type=float, default=None, help="Path B capacity (Mbps)")
+    pset.add_argument("--http-port", type=int, default=8088)
+    pset.set_defaults(func=cmd_set)
+
+    pl = sub.add_parser("loss", help="Legacy per-hop loss update (converts to total error rate)")
     pl.add_argument("--loss-a", type=float, default=None)
     pl.add_argument("--loss-b", type=float, default=None)
+    pl.add_argument("--http-port", type=int, default=8088)
     pl.set_defaults(func=cmd_loss)
 
-    pst = sub.add_parser("status", help="Show live stats for all 3 streams")
+    pst = sub.add_parser("status", help="Show live parameters and stats for all 3 streams")
+    pst.add_argument("--http-port", type=int, default=8088)
     pst.set_defaults(func=cmd_status)
 
-    px = sub.add_parser("stop", help="Stop all 3-way streams and restore tc rules")
+    px = sub.add_parser("stop", help="Stop all 3-way streams, web server, and restore tc rules")
     px.set_defaults(func=cmd_stop)
 
     args = p.parse_args()

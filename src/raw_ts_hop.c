@@ -133,16 +133,19 @@ static int run_source(const char *ts_file, int rate_kbps, int loop,
             rate_kbps, to_str, tos >= 0 ? tos : 0);
     fflush(stderr);
 
+    int loop_restarts = 0;
     while (!g_stop) {
         size_t got = fread(pkt + RAW_HDR_LEN, 1, TS_CHUNK, fp);
         if (got < TS_PKT) {
             if (loop) {
+                if (++loop_restarts > 2) break;
                 clearerr(fp);
-                fseek(fp, 0, SEEK_SET);
+                if (fseek(fp, 0, SEEK_SET) != 0) break;
                 continue;
             }
             break;
         }
+        loop_restarts = 0;
         size_t valid = (got / TS_PKT) * TS_PKT;
         wr_u32(pkt + 0, RAW_MAGIC);
         wr_u32(pkt + 4, seq);
